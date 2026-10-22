@@ -1,0 +1,92 @@
+# XcodeGen 规格文件：不提交 .xcodeproj，CI 和本地都用 `xcodegen generate` 生成。
+name: LingoChat
+options:
+  bundleIdPrefix: com.hotahbas            # TODO(ahi): 换成开发者账号里注册的 Bundle ID 前缀
+  deploymentTarget:
+    iOS: "17.4"
+  developmentLanguage: en
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"                   # 先用 Swift 5 语言模式，降低严格并发检查带来的编译风险
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+# Supabase Swift SDK 由 koki 在实现 Core/Backend 时启用：
+# packages:
+#   Supabase:
+#     url: https://github.com/supabase/supabase-swift
+#     from: "2.0.0"
+
+targets:
+  LingoChat:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Features
+      - path: Core
+      - path: Resources
+    configFiles:
+      Debug: Config/App.xcconfig
+      Release: Config/App.xcconfig
+    info:
+      path: Config/Info.plist               # 由 XcodeGen 生成，已加入 .gitignore
+      properties:
+        CFBundleDisplayName: LingoChat
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, zh-Hans, ru, kk, ar, es]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        LSRequiresIPhoneOS: true
+        # 运行时由 SupabaseConfig 读取；值来自 Config/Secrets.xcconfig（不提交）
+        SUPABASE_URL: $(SUPABASE_URL)
+        SUPABASE_ANON_KEY: $(SUPABASE_ANON_KEY)
+        # TODO(ahi): 出口合规。App 自带端到端加密，需要在 App Store Connect 回答加密问题后再决定 ITSAppUsesNonExemptEncryption 的值。
+    entitlements:
+      path: Config/LingoChat.entitlements   # 由 XcodeGen 生成，已加入 .gitignore
+      properties:
+        com.apple.developer.applesignin: [Default]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hotahbas.lingochat
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: $(LINGO_DEVELOPMENT_TEAM)
+        SWIFT_EMIT_LOC_STRINGS: YES
+
+  LingoChatTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/LingoChatTests
+    dependencies:
+      - target: LingoChat
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.hotahbas.lingochat.tests
+
+schemes:
+  LingoChat:
+    build:
+      targets:
+        LingoChat: all
+        LingoChatTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: true
+      targets:
+        - LingoChatTests
+    archive:
+      config: Release

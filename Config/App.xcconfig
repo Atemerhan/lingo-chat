@@ -1,0 +1,6 @@
+// 公共构建配置。敏感/个人配置放在 Secrets.xcconfig（已 gitignore），文件不存在也能编译。
+SUPABASE_URL =
+SUPABASE_ANON_KEY =
+LINGO_DEVELOPMENT_TEAM =
+
+#include? "Secrets.xcconfig"

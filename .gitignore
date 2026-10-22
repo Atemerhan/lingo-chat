@@ -1,0 +1,24 @@
+# Xcode / XcodeGen 生成物
+*.xcodeproj/
+*.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+Config/Info.plist
+Config/LingoChat.entitlements
+DerivedData/
+build/
+*.xcresult
+xcuserdata/
+.swiftpm/
+.build/
+
+# 密钥
+Config/Secrets.xcconfig
+*.p8
+*.mobileprovision
+*.p12
+.env
+supabase/.env
+supabase/functions/.env
+
+# 系统
+.DS_Store
