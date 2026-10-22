@@ -57,15 +57,31 @@ struct SignInView: View {
                   let tokenData = credential.identityToken,
                   let idToken = String(data: tokenData, encoding: .utf8)
             else { return }
-            var profile = try await env.auth.signInWithApple(idToken: idToken, rawNonce: rawNonce)
-            if profile.preferredLanguage.isEmpty {
-                profile.preferredLanguage = env.preferredLanguage
+            var profile = try await env.auth.signInWithApple(
+                idToken: idToken,
+                rawNonce: rawNonce,
+                displayName: Self.personName(credential.fullName),
+                preferredLanguage: env.preferredLanguage
+            )
+            // 登录实现里已经上传公钥；这里再对一次，避免 Keychain 里的钥匙和 profile 不一致。
+            if let localKey = try? await env.crypto.localPublicKey(),
+               profile.publicKey?.publicKey != localKey.publicKey {
+                let bundle = PublicKeyBundle(userId: profile.id, publicKey: localKey.publicKey)
+                try await env.backend.uploadPublicKey(bundle)
+                profile.publicKey = bundle
             }
+            env.applyRemotePreferredLanguage(profile.preferredLanguage)
             env.currentUser = profile
-            // TODO(koki): 首次登录生成密钥对并上传公钥。
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    private static func personName(_ components: PersonNameComponents?) -> String? {
+        guard let components else { return nil }
+        let formatted = PersonNameComponentsFormatter().string(from: components)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return formatted.isEmpty ? nil : formatted
     }
 
     static func randomNonce(length: Int = 32) -> String {

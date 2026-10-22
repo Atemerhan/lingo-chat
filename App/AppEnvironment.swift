@@ -33,15 +33,15 @@ final class AppEnvironment: ObservableObject {
 
     static func live() -> AppEnvironment {
         let supabase = SupabaseConfig.fromBundle()
-        let auth: AuthService = UnimplementedAuthService()       // TODO(koki)
+        let stack = LiveSupabaseStack.make(config: supabase)
         let translation = TranslationModule.make(
             supabase: supabase,
-            accessToken: { try await auth.accessToken() }
+            accessToken: { try await stack.auth.accessToken() }
         )
         return AppEnvironment(
-            auth: auth,
-            backend: UnimplementedBackendClient(),               // TODO(koki)
-            crypto: UnimplementedMessageCrypto(),                // TODO(koki)
+            auth: stack.auth,
+            backend: stack.backend,
+            crypto: stack.crypto,
             moderation: UnimplementedModerationService(),        // TODO(ahi)
             translation: translation
         )
@@ -60,6 +60,14 @@ final class AppEnvironment: ObservableObject {
         currentUser?.preferredLanguage = normalized
         // 偏好语言也要同步到服务器，方便对方客户端展示（翻译本身在本机完成，不依赖它）。
         try? await backend.updatePreferredLanguage(normalized)
+    }
+
+    /// 登录后采用服务器上的偏好语言，不再写回，避免把另一台设备的选择覆盖掉。
+    func applyRemotePreferredLanguage(_ code: String) {
+        let normalized = LanguageCode.normalize(code)
+        guard AppLanguage(code: normalized) != nil else { return }
+        preferredLanguage = normalized
+        UserDefaults.standard.set(normalized, forKey: Self.preferredLanguageKey)
     }
 
     func signOut() async {

@@ -2,7 +2,7 @@
 
 一对一自动翻译聊天 App（iOS）。双方各自设置偏好语言，对方发来的消息在**你自己的手机上**解密并翻译成你的语言，长按可以查看原文。
 
-> 当前状态：项目骨架。翻译模块已完整实现并有单元测试；后端、加密、举报/拉黑为带 TODO 的接口占位，由各负责人补齐。
+> 当前状态：翻译模块、Supabase 表结构 / RLS、端到端加密和 `BackendClient` 已实现。举报 / 拉黑的产品流程（内容过滤、同意页、设置页入口）仍由 ahi 在 `Core/Moderation` 接上；后端只提供 `blocks` / `reports` 的增删查。
 
 ## MVP 范围
 
@@ -59,12 +59,12 @@ App/                        入口、依赖容器 AppEnvironment、根视图、�
 Features/Chat/              会话列表、聊天页、消息气泡、举报弹窗
 Features/Settings/          设置页、翻译测试页（DEBUG）
 Core/Translation/           翻译模块（已实现）
-Core/Crypto/                端到端加密接口（占位）
-Core/Backend/               Supabase 接口与模型（占位）
-Core/Moderation/            举报/拉黑接口、法律链接（占位）
+Core/Crypto/                端到端加密（X25519 + HKDF-SHA256 + ChaChaPoly，私钥在 Keychain）
+Core/Backend/               Supabase Auth / Postgres / Realtime
+Core/Moderation/            举报/拉黑产品流程、法律链接（ahi；数据访问走 BackendClient）
 Resources/                  6 种语言的 Localizable.strings、Assets
 Tests/LingoChatTests/       单元测试
-supabase/                   migrations（koki）、functions/translate
+supabase/                   migrations（koki：表、RLS、删号、30 天清理）、functions/translate
 .github/workflows/ios.yml   CI：生成项目 → 编译 → 模拟器跑测试；TestFlight 上传（默认关闭）
 docs/                       隐私政策草稿等上架材料
 ```
