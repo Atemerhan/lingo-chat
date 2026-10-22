@@ -9,7 +9,10 @@ enum LiveSupabaseStack {
         let crypto: MessageCrypto
     }
 
-    static func make(config: SupabaseConfig?) -> Services {
+    static func make(
+        config: SupabaseConfig?,
+        clearLocalCaches: @escaping @Sendable () async -> Void = {}
+    ) -> Services {
         let keys = KeychainPrivateKeyStore()
         guard let config else {
             return Services(
@@ -24,10 +27,19 @@ enum LiveSupabaseStack {
         }
         return Services(
             auth: SupabaseAuthService(client: client, crypto: crypto),
-            backend: SupabaseBackendClient(client: client),
+            backend: SupabaseBackendClient(
+                client: client,
+                crypto: crypto,
+                clearLocalCaches: clearLocalCaches
+            ),
             crypto: crypto
         )
     }
+}
+
+/// `live()` 在翻译模块建好之后把 `clear` 指到当前缓存。删除账号时再调用。
+final class LocalCacheHandle: @unchecked Sendable {
+    var clear: @Sendable () async -> Void = {}
 }
 
 private enum SupabaseIDs {
@@ -95,15 +107,6 @@ final class SupabaseAuthService: AuthService {
         } catch {
             return nil
         }
-    }
-
-    func deleteAccount() async throws {
-        let userId = client.auth.currentUser?.id.uuidString
-        let _: PostgrestResponse<Void> = try await client.rpc("delete_my_account").execute()
-        if let userId {
-            try? crypto.deletePrivateKey(for: userId)
-        }
-        try? await client.auth.signOut()
     }
 
     func accessToken() async throws -> String? {
@@ -185,6 +188,8 @@ final class SupabaseAuthService: AuthService {
 
 final class SupabaseBackendClient: BackendClient {
     private let client: SupabaseClient
+    private let crypto: CryptoKitMessageCrypto
+    private let clearLocalCaches: @Sendable () async -> Void
 
     /// PostgREST 嵌入两个指向 profiles 的外键。约束名和 migration 里的一致。
     private static let conversationColumns = """
@@ -193,8 +198,30 @@ final class SupabaseBackendClient: BackendClient {
     profile_b:profiles!conversations_user_b_fkey(id,display_name,preferred_language,public_key)
     """
 
-    init(client: SupabaseClient) {
+    init(
+        client: SupabaseClient,
+        crypto: CryptoKitMessageCrypto,
+        clearLocalCaches: @escaping @Sendable () async -> Void
+    ) {
         self.client = client
+        self.crypto = crypto
+        self.clearLocalCaches = clearLocalCaches
+    }
+
+    /// `delete_my_account` 删掉 auth 用户（密文随外键级联）。然后退出登录，清掉本机私钥和本地缓存。
+    func deleteAccount() async throws {
+        guard client.auth.currentSession != nil else { throw BackendError.notSignedIn }
+        let userId = try await client.auth.session.user.id.uuidString
+        let _: PostgrestResponse<Void> = try await client.rpc("delete_my_account").execute()
+        var signOutError: Error?
+        do {
+            try await client.auth.signOut()
+        } catch {
+            signOutError = error
+        }
+        try? crypto.deletePrivateKey(for: userId)
+        await clearLocalCaches()
+        if let signOutError { throw signOutError }
     }
 
     func updatePreferredLanguage(_ code: String) async throws {

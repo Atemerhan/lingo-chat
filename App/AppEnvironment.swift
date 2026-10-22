@@ -33,11 +33,16 @@ final class AppEnvironment: ObservableObject {
 
     static func live() -> AppEnvironment {
         let supabase = SupabaseConfig.fromBundle()
-        let stack = LiveSupabaseStack.make(config: supabase)
+        let caches = LocalCacheHandle()
+        let stack = LiveSupabaseStack.make(config: supabase) {
+            await caches.clear()
+        }
         let translation = TranslationModule.make(
             supabase: supabase,
             accessToken: { try await stack.auth.accessToken() }
         )
+        let cache = translation.cache
+        caches.clear = { await cache.removeAll() }
         return AppEnvironment(
             auth: stack.auth,
             backend: stack.backend,

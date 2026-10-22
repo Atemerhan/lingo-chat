@@ -70,8 +70,6 @@ protocol AuthService: Sendable {
     ) async throws -> UserProfile
     func signOut() async throws
     func currentUser() async -> UserProfile?
-    /// 删掉 Supabase 账号（`delete_my_account`）并清掉本机私钥。设置页的入口由 Moderation 接。
-    func deleteAccount() async throws
     /// 给 CloudTranslator 调 Edge Function 用。
     func accessToken() async throws -> String?
 }
@@ -87,6 +85,9 @@ protocol BackendClient: Sendable {
     func send(_ payload: EncryptedPayload, to conversationId: String) async throws -> EncryptedMessage
     /// Realtime 订阅新消息。
     func messageStream(conversationId: String) -> AsyncThrowingStream<EncryptedMessage, Error>
+    /// 永久删除当前登录账号。调用 `delete_my_account`，然后退出登录，并清掉本机私钥和本地缓存。
+    /// 设置页调用的就是这个方法（`backend.deleteAccount()`）。服务器上的密文本来也会在保留期后被清掉。
+    func deleteAccount() async throws
 
     /// `blocks` 增 / 删 / 查。只动行，不决定何时拉黑。
     func insertBlock(blockedUserId: String) async throws -> BlockRecord
@@ -155,7 +156,6 @@ struct UnimplementedAuthService: AuthService {
     }
     func signOut() async throws {}
     func currentUser() async -> UserProfile? { nil }
-    func deleteAccount() async throws { throw BackendError.notImplemented }
     func accessToken() async throws -> String? { nil }
 }
 
@@ -171,6 +171,7 @@ struct UnimplementedBackendClient: BackendClient {
     func messageStream(conversationId: String) -> AsyncThrowingStream<EncryptedMessage, Error> {
         AsyncThrowingStream { $0.finish() }
     }
+    func deleteAccount() async throws { throw BackendError.notImplemented }
     func insertBlock(blockedUserId: String) async throws -> BlockRecord { throw BackendError.notImplemented }
     func deleteBlock(blockedUserId: String) async throws { throw BackendError.notImplemented }
     func listBlocks() async throws -> [BlockRecord] { throw BackendError.notImplemented }
