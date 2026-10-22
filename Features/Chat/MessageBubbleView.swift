@@ -18,8 +18,10 @@ struct MessageBubbleView: View {
         if message.isTranslated && !showingOriginal {
             return LanguageCode.isRightToLeft(targetLanguage)
         }
-        let source = message.translation?.detectedSourceLanguage ?? message.sourceLanguageHint
-        return source.map(LanguageCode.isRightToLeft) ?? false
+        if let source = message.translation?.detectedSourceLanguage ?? message.sourceLanguageHint {
+            return LanguageCode.isRightToLeft(source)
+        }
+        return Self.firstStrongCharacterIsRightToLeft(text)
     }
 
     var body: some View {
@@ -42,16 +44,32 @@ struct MessageBubbleView: View {
     }
 
     @ViewBuilder private var footer: some View {
-        if message.isTranslating {
-            ProgressView().controlSize(.mini)
+        if message.isMine {
+            EmptyView()
+        } else if message.cloudTranslationSuppressed {
+            status("chat.status.cloudOff")
+        } else if message.isTranslating {
+            HStack(spacing: 4) {
+                ProgressView().controlSize(.mini)
+                Text("chat.status.translating")
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
         } else if message.translationFailed {
-            Button("chat.retryTranslation", action: onRetryTranslation)
-                .font(.caption2)
+            VStack(alignment: .leading, spacing: 2) {
+                status("chat.status.failedShowingOriginal")
+                Button("chat.retry", action: onRetryTranslation)
+                    .font(.caption2)
+            }
         } else if message.isTranslated {
-            Text(showingOriginal ? LocalizedStringKey("chat.badge.original") : LocalizedStringKey("chat.badge.translated"))
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+            status(showingOriginal ? "chat.badge.original" : "chat.status.translatedHint")
         }
+    }
+
+    private func status(_ key: LocalizedStringKey) -> some View {
+        Text(key)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
     }
 
     @ViewBuilder private var menu: some View {
@@ -76,4 +94,57 @@ struct MessageBubbleView: View {
             }
         }
     }
+
+    /// 没有语言标记时，用第一个强方向字符决定阿拉伯文等从右到左排版。
+    private static func firstStrongCharacterIsRightToLeft(_ text: String) -> Bool {
+        for character in text {
+            if character.isWhitespace || character.isNewline || character.isPunctuation || character.isNumber {
+                continue
+            }
+            for scalar in character.unicodeScalars {
+                switch scalar.value {
+                case 0x0590...0x08FF, 0xFB1D...0xFDFF, 0xFE70...0xFEFF:
+                    return true
+                default:
+                    break
+                }
+            }
+            return false
+        }
+        return false
+    }
 }
+
+#if DEBUG
+#Preview("Statuses") {
+    VStack(spacing: 12) {
+        MessageBubbleView(message: .previewIncoming(state: .translating), targetLanguage: "en")
+        MessageBubbleView(message: .previewIncoming(state: .translated), targetLanguage: "en")
+        MessageBubbleView(message: .previewIncoming(state: .failed), targetLanguage: "en")
+        MessageBubbleView(message: .previewIncoming(state: .cloudOff), targetLanguage: "en")
+        MessageBubbleView(message: .previewMine(), targetLanguage: "en")
+    }
+    .padding()
+}
+
+#Preview("Arabic translation") {
+    MessageBubbleView(
+        message: .previewIncoming(
+            original: "Hello",
+            source: "en",
+            translation: "مرحبًا، كيف حالك؟",
+            engine: .onDevice
+        ),
+        targetLanguage: "ar"
+    )
+    .padding()
+}
+
+#Preview("Arabic original") {
+    MessageBubbleView(
+        message: .previewIncoming(original: "مرحبًا، كيف حالك؟", source: "ar", translation: nil),
+        targetLanguage: "en"
+    )
+    .padding()
+}
+#endif

@@ -58,10 +58,10 @@ struct SignInView: View {
                   let idToken = String(data: tokenData, encoding: .utf8)
             else { return }
             var profile = try await env.auth.signInWithApple(idToken: idToken, rawNonce: rawNonce)
-            if profile.preferredLanguage.isEmpty {
-                profile.preferredLanguage = env.preferredLanguage
-            }
+            // 语言在进登录页之前已经选定，登录后同步到服务器，方便对方展示。
+            profile.preferredLanguage = env.preferredLanguage
             env.currentUser = profile
+            try? await env.backend.updatePreferredLanguage(env.preferredLanguage)
             // TODO(koki): 首次登录生成密钥对并上传公钥。
         } catch {
             errorMessage = error.localizedDescription

@@ -48,6 +48,9 @@ protocol BackendClient: Sendable {
     func send(_ payload: EncryptedPayload, to conversationId: String) async throws -> EncryptedMessage
     /// Realtime 订阅新消息。
     func messageStream(conversationId: String) -> AsyncThrowingStream<EncryptedMessage, Error>
+    /// 永久删除当前登录账号。
+    /// TODO(koki): 实现删除账号。服务器上的消息只存密文，保留 30 天；删除账号时按这个策略清掉用户和密文。
+    func deleteAccount() async throws
 }
 
 enum BackendError: Error, Equatable {
@@ -91,4 +94,5 @@ struct UnimplementedBackendClient: BackendClient {
     func messageStream(conversationId: String) -> AsyncThrowingStream<EncryptedMessage, Error> {
         AsyncThrowingStream { $0.finish() }
     }
+    func deleteAccount() async throws { throw BackendError.notImplemented }
 }
