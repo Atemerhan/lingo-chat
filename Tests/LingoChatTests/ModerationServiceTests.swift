@@ -24,21 +24,21 @@ final class ModerationServiceTests: XCTestCase {
         XCTAssertEqual(stored.reports[0].details, "asked for a code")
     }
 
-    func testMessageReportRequiresPlaintextEvidence() async {
+    func testMessageReportMayOmitPlaintext() async throws {
         let tables = MemoryModerationTables()
         let service = ModerationCoordinator(tables: tables)
-
-        await XCTAssertThrowsErrorAsync({
-            try await service.report(ReportRequest(
-                reportedUserId: "user",
-                messageId: "m1",
-                reason: .harassment,
-                messagePlaintext: "   ",
-                details: nil
-            ))
-        }, .missingPlaintextEvidence)
+        try await service.report(ReportRequest(
+            reportedUserId: "user",
+            messageId: "m1",
+            reason: .harassment,
+            messagePlaintext: "   ",
+            details: nil
+        ))
         let stored = await tables.snapshot()
-        XCTAssertTrue(stored.reports.isEmpty)
+        XCTAssertEqual(stored.reports.count, 1)
+        XCTAssertEqual(stored.reports[0].messageId, "m1")
+        XCTAssertNil(stored.reports[0].plaintextEvidence)
+        XCTAssertEqual(stored.reports[0].reason, "harassment")
     }
 
     func testUserReportAllowsMissingEvidence() async throws {

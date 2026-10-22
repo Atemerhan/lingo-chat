@@ -1,46 +1,6 @@
-// Owner: ahi — block list and the chat-page block control.
-// Profile screens can use `BlockUserButton(userId:)` the same way.
+// Owner: ahi — block list. kohi's chat screen already confirms `moderation.block(userId:)`.
+// Settings should navigate here instead of growing a second block button.
 import SwiftUI
-
-struct BlockUserButton: View {
-    let userId: String
-    @EnvironmentObject private var env: AppEnvironment
-    @State private var confirm = false
-    @State private var errorMessage: String?
-
-    var body: some View {
-        Button(role: .destructive) {
-            confirm = true
-        } label: {
-            Image(systemName: "hand.raised")
-        }
-        .accessibilityLabel(Text("moderation.block"))
-        .confirmationDialog("moderation.block.confirm", isPresented: $confirm, titleVisibility: .visible) {
-            Button("moderation.block", role: .destructive) {
-                Task { await block() }
-            }
-            Button("common.cancel", role: .cancel) {}
-        } message: {
-            Text("moderation.block.confirmMessage")
-        }
-        .alert("common.error", isPresented: Binding(
-            get: { errorMessage != nil },
-            set: { if !$0 { errorMessage = nil } }
-        )) {
-            Button("common.ok") { errorMessage = nil }
-        } message: {
-            Text(errorMessage ?? "")
-        }
-    }
-
-    private func block() async {
-        do {
-            try await env.moderation.block(userId: userId)
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-}
 
 struct BlockedUsersView: View {
     @EnvironmentObject private var env: AppEnvironment

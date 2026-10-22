@@ -29,14 +29,14 @@ Messages are encrypted on device (X25519, HKDF, ChaChaPoly). The server stores c
 
 If Apple's on-device Translation cannot translate a language (Kazakh is the example), the plaintext of that message is sent over HTTPS to our Supabase Edge Function `translate`, then to the LLM vendor [CLOUD_TRANSLATION_VENDOR]. It is used only to return a translation. We instruct the vendor not to retain the text and not to train on it. This is disclosed in the privacy policy and on the privacy nutrition label as Messages / user content processed for app functionality, linked to the user, not used for tracking.
 
-The user can turn cloud translation off in Settings → Cloud translation. The change applies the next time the app is opened. While it is off, that plaintext is not sent to the function or the vendor.
+The user can turn this off with the Settings switch labeled **Allow cloud translation** (on by default). While it is off, a language the device cannot translate is not sent to the function or the vendor. The app shows the original text and the translation status is `unavailable`.
 
 ### Objectionable content (Guideline 1.2)
 
 - Zero tolerance is in the Terms of Use (EULA). We review reports within 24 hours and ban accounts when that is warranted.
 - Before the first chat, the user must accept the Terms of Use (EULA) and the Privacy Policy.
 - Report: long-press a message → Report. Choose harassment, sexual content, scam, hate, or other. Because of encryption, the reporter's device submits the decrypted original text. The sheet says so before submit.
-- Block: on the chat screen, tap the hand icon in the toolbar. Manage the list in Settings → Privacy & Safety → Blocked users. A blocked person cannot send messages. Unblock is on that list.
+- Block: on the chat screen, use the block button in the toolbar and confirm. The block list is Settings → Privacy & Safety → Blocked users, where a person can be unblocked. A blocked person cannot send messages.
 - A local filter blocks obvious objectionable text on send and marks it on receive. The user can still report a marked message.
 - Delete account: Settings → Delete account. This calls `delete_my_account` and erases the profile and ciphertext. Support: [SUPPORT_EMAIL].
 
@@ -50,7 +50,7 @@ The app is free-form chat between users. The age-rating questionnaire is answere
 
 - 两个测试账号事先互为好友。[REVIEW_ACCOUNT_A] 用中文，[REVIEW_ACCOUNT_B] 用 English。
 - 普通消息端到端加密，服务器只有密文，送达后 30 天内删除。
-- 云端翻译是例外：设备端不支持的语言（如哈萨克语）会把明文发给 Edge Function `translate`，再发给 [CLOUD_TRANSLATION_VENDOR]，只为返回译文。我们要求对方不保留、不训练。设置里可以关闭「云端翻译」，下次启动生效。营养标签把这条路径申报为「消息 / 用户内容，用于 App 功能，与身份关联，不用于追踪」。
+- 云端翻译是例外：设备端不支持的语言（如哈萨克语）会把明文发给 Edge Function `translate`，再发给 [CLOUD_TRANSLATION_VENDOR]，只为返回译文。我们要求对方不保留、不训练。设置里的开关叫「允许云端翻译」，默认打开。关闭后，设备译不了的消息显示原文，状态为 `unavailable`，明文不离开设备。营养标签把这条路径申报为「消息 / 用户内容，用于 App 功能，与身份关联，不用于追踪」。
 - 首次聊天前必须同意用户协议和隐私政策。
 - 举报：长按消息。原因是骚扰、色情、诈骗、仇恨、其他。设备提交解密原文。
 - 拉黑：聊天页工具栏的手势图标；设置 → 隐私与安全 → 黑名单。解除拉黑在黑名单里。
@@ -62,6 +62,6 @@ The app is free-form chat between users. The age-rating questionnaire is answere
 ## 内部状态（不要贴给审核员）
 
 - 举报 / 拉黑的策略在 `Core/Moderation`。`BackendClient` 尚未提供 `insertReport`、`insertBlock`、`deleteBlock`、`listBlocks` 时，界面会提示尚未连上服务器。koki 的方法合并后，按 `Core/Moderation/README.md` 接到 `AppEnvironment.live()`，再把本节删掉。
-- 删除账号按钮调用 `AccountDeletionClient`。koki 的 `AuthService.deleteAccount()`（RPC `delete_my_account`）合并前同样会提示未接通。
+- 删除账号在 kohi 的设置页，调用 `BackendClient.deleteAccount()`（RPC `delete_my_account`）。该方法合并前按钮会失败。
 - `[SUPPORT_EMAIL]`、`[APP_NAME]`、`[CLOUD_TRANSLATION_VENDOR]` 都还没定。应用内链接仍是 `https://example.com/privacy` 和 `https://example.com/terms`。
-- 云端翻译开关写入 `privacy.allowCloudTranslation`，下次启动才改 `TranslationRoutingPolicy.allowCloudFallback`。
+- 云端翻译的用户可见开关是设置里的「允许云端翻译」（英文 Allow cloud translation），默认开。稳定存储键是 `allowCloudTranslation`（zhasi）。关闭后，设备端不支持的语言返回原文，`TranslationEngine` 为 `unavailable`。最低系统是 iOS 18.0。

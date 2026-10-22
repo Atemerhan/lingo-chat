@@ -13,8 +13,6 @@ final class ChatViewModel: ObservableObject {
         var translation: TranslationResult?
         var isTranslating = false
         var translationFailed = false
-        /// Set when the local objectionable-content filter flags an incoming message.
-        var isObjectionable = false
         let createdAt: Date
 
         /// 气泡默认展示的文字：别人发的消息显示译文，自己的消息显示原文。
@@ -38,8 +36,6 @@ final class ChatViewModel: ObservableObject {
     private let backend: BackendClient
     private let crypto: MessageCrypto
     private let translator: MessageTranslator
-    private let moderation: (any ModerationService)?
-    private let contentFilter: any ObjectionableContentFiltering
     private(set) var targetLanguage: String
 
     init(
@@ -48,9 +44,7 @@ final class ChatViewModel: ObservableObject {
         targetLanguage: String,
         backend: BackendClient,
         crypto: MessageCrypto,
-        translator: MessageTranslator,
-        moderation: (any ModerationService)? = nil,
-        contentFilter: (any ObjectionableContentFiltering)? = nil
+        translator: MessageTranslator
     ) {
         self.conversation = conversation
         self.me = me
@@ -58,8 +52,6 @@ final class ChatViewModel: ObservableObject {
         self.backend = backend
         self.crypto = crypto
         self.translator = translator
-        self.moderation = moderation
-        self.contentFilter = contentFilter ?? KeywordObjectionableContentFilter()
     }
 
     /// 加载历史并订阅新消息。在 `.task` 里调用，视图消失时自动取消。
@@ -101,22 +93,12 @@ final class ChatViewModel: ObservableObject {
             return
         }
 
-        var objectionable = false
-        if message.senderId != me.id {
-            if await isUserBlocked(message.senderId) { return }
-            // Moderation hook (ahi): flag incoming objectionable text. Keep this call if receive moves.
-            let verdict = contentFilter.evaluate(envelope.text, direction: .incoming)
-            if verdict.action == .block { return }
-            objectionable = verdict.action == .flag
-        }
-
         let display = DisplayMessage(
             id: message.id,
             senderId: message.senderId,
             isMine: message.senderId == me.id,
             original: envelope.text,
             sourceLanguageHint: envelope.sourceLanguageHint,
-            isObjectionable: objectionable,
             createdAt: message.createdAt
         )
         messages.append(display)
@@ -158,16 +140,6 @@ final class ChatViewModel: ObservableObject {
     func send() async {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        if await isUserBlocked(conversation.peer.id) {
-            errorMessage = String(localized: "moderation.blocked.cannotSend")
-            return
-        }
-        // Moderation hook (ahi): block outgoing objectionable text before it is encrypted. Keep this call if send moves.
-        let verdict = contentFilter.evaluate(text, direction: .outgoing)
-        if verdict.action == .block {
-            errorMessage = String(localized: "moderation.filter.blocked")
-            return
-        }
         guard let peerKey = conversation.peer.publicKey else {
             errorMessage = String(localized: "chat.error.noPeerKey")
             return
@@ -189,14 +161,6 @@ final class ChatViewModel: ObservableObject {
         } catch {
             errorMessage = error.localizedDescription
         }
-    }
-
-    /// Block-list lookup fails open so a missing reports/blocks client does not freeze chat.
-    /// The local content filter still runs.
-    private func isUserBlocked(_ userId: String) async -> Bool {
-        guard let moderation else { return false }
-        guard let ids = try? await moderation.blockedUserIds() else { return false }
-        return ids.contains(userId)
     }
 
     private func update(_ id: String, _ change: (inout DisplayMessage) -> Void) {

@@ -19,7 +19,7 @@ enum ReportReason: String, CaseIterable, Codable, Identifiable, Sendable {
     var localizationKey: String { "report.reason.\(rawValue)" }
 }
 
-struct ReportRequest: Equatable, Sendable {
+struct ReportRequest: Codable, Equatable, Sendable {
     let reportedUserId: String
     let messageId: String?
     let reason: ReportReason
@@ -38,23 +38,17 @@ protocol ModerationService: Sendable {
 
 enum ModerationError: Error, Equatable, LocalizedError {
     case invalidUserId
-    case missingPlaintextEvidence
     case cannotBlockSelf
     case tablesUnavailable
-    case accountDeletionUnavailable
 
     var errorDescription: String? {
         switch self {
         case .invalidUserId:
             return String(localized: "moderation.error.invalidUser")
-        case .missingPlaintextEvidence:
-            return String(localized: "moderation.error.missingEvidence")
         case .cannotBlockSelf:
             return String(localized: "moderation.error.cannotBlockSelf")
         case .tablesUnavailable:
             return String(localized: "moderation.error.unavailable")
-        case .accountDeletionUnavailable:
-            return String(localized: "moderation.error.deleteUnavailable")
         }
     }
 }
@@ -78,10 +72,9 @@ struct ModerationCoordinator<Tables: ModerationTableClient>: ModerationService {
 
         let messageId = request.messageId?.trimmingCharacters(in: .whitespacesAndNewlines)
         let hasMessage = messageId.map { !$0.isEmpty } ?? false
+        // Kohi's report sheet can omit the decrypted text (`includeMessage == false`).
+        // When it is present, it is stored exactly as `plaintext_evidence`.
         let evidence = request.messagePlaintext?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if hasMessage {
-            guard let evidence, !evidence.isEmpty else { throw ModerationError.missingPlaintextEvidence }
-        }
 
         let details = request.details?.trimmingCharacters(in: .whitespacesAndNewlines)
         let draft = ReportDraft(
@@ -144,17 +137,5 @@ enum LegalLinks {
     static var supportMailto: URL? {
         guard supportEmail.contains("@"), !supportEmail.contains("[") else { return nil }
         return URL(string: "mailto:\(supportEmail)")
-    }
-}
-
-/// koki is adding `AuthService.deleteAccount()` → RPC `public.delete_my_account()`.
-/// That method is not on the protocol yet. This client is the seam Settings calls.
-protocol AccountDeletionClient: Sendable {
-    func deleteAccount() async throws
-}
-
-struct UnavailableAccountDeletionClient: AccountDeletionClient {
-    func deleteAccount() async throws {
-        throw ModerationError.accountDeletionUnavailable
     }
 }

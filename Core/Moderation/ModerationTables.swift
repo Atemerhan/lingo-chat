@@ -16,8 +16,8 @@
 //     func deleteBlock(blockedId: String) async throws
 //     func listBlocks() async throws -> [BlockRow]
 //
-// Account deletion is separate: koki is adding `AuthService.deleteAccount()`,
-// which calls the `public.delete_my_account()` RPC. See `AccountDeletionClient`.
+// Account deletion is separate: kohi's settings call `BackendClient.deleteAccount()`,
+// which should run the `public.delete_my_account()` RPC. This module does not own that method.
 import Foundation
 
 /// One insert into `public.reports`.

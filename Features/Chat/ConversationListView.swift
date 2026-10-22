@@ -16,9 +16,7 @@ struct ConversationListView: View {
                         targetLanguage: env.preferredLanguage,
                         backend: env.backend,
                         crypto: env.crypto,
-                        translator: env.translation.translator,
-                        moderation: env.moderation,
-                        contentFilter: env.contentFilter
+                        translator: env.translation.translator
                     ))
                 }
             } label: {
@@ -49,9 +47,7 @@ struct ConversationListView: View {
     private func load() async {
         isLoading = true
         defer { isLoading = false }
-        let all = (try? await env.backend.conversations()) ?? []
-        // 名单接口失败时不把收件箱清空；本地内容过滤不依赖这次查询。
-        let blocked = (try? await env.moderation.blockedUserIds()) ?? []
-        conversations = Blocklist.visibleConversations(all, blockedIds: blocked)
+        conversations = (try? await env.backend.conversations()) ?? []
+        // TODO(ahi): 过滤掉已拉黑的用户。
     }
 }

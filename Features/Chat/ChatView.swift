@@ -35,11 +35,6 @@ struct ChatView: View {
         }
         .navigationTitle(model.conversation.peer.displayName)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                BlockUserButton(userId: model.conversation.peer.id)
-            }
-        }
         .task { await model.start() }
         .onChange(of: env.preferredLanguage) { _, newValue in
             Task { await model.setTargetLanguage(newValue) }

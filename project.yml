@@ -3,7 +3,8 @@ name: LingoChat
 options:
   bundleIdPrefix: com.hotahbas            # TODO(ahi): 换成开发者账号里注册的 Bundle ID 前缀
   deploymentTarget:
-    iOS: "17.4"
+    # iOS 18 minimum: Apple Translation's programmable API. Matches the translation module.
+    iOS: "18.0"
   developmentLanguage: en
   createIntermediateGroups: true
   generateEmptyDirectories: true

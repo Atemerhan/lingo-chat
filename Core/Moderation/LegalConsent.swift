@@ -32,22 +32,6 @@ final class LegalConsentStore: ObservableObject {
     }
 }
 
-/// Privacy control for the cloud-translation exception. Read at launch and applied
-/// to `TranslationRoutingPolicy.allowCloudFallback`. Changing it takes effect the
-/// next time the app starts, because the translation router copies the policy then.
-enum CloudTranslationPreference {
-    static let storageKey = "privacy.allowCloudTranslation"
-
-    static func isAllowed(defaults: UserDefaults = .standard) -> Bool {
-        guard defaults.object(forKey: storageKey) != nil else { return true }
-        return defaults.bool(forKey: storageKey)
-    }
-
-    static func setAllowed(_ allowed: Bool, defaults: UserDefaults = .standard) {
-        defaults.set(allowed, forKey: storageKey)
-    }
-}
-
 struct LegalConsentView: View {
     @ObservedObject var consent: LegalConsentStore
 

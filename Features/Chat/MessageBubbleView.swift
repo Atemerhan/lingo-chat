@@ -42,24 +42,15 @@ struct MessageBubbleView: View {
     }
 
     @ViewBuilder private var footer: some View {
-        if message.isObjectionable || message.isTranslating || message.translationFailed || message.isTranslated {
-            VStack(alignment: .leading, spacing: 2) {
-                if message.isObjectionable {
-                    Text("moderation.filter.incoming")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                if message.isTranslating {
-                    ProgressView().controlSize(.mini)
-                } else if message.translationFailed {
-                    Button("chat.retryTranslation", action: onRetryTranslation)
-                        .font(.caption2)
-                } else if message.isTranslated {
-                    Text(showingOriginal ? LocalizedStringKey("chat.badge.original") : LocalizedStringKey("chat.badge.translated"))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
+        if message.isTranslating {
+            ProgressView().controlSize(.mini)
+        } else if message.translationFailed {
+            Button("chat.retryTranslation", action: onRetryTranslation)
+                .font(.caption2)
+        } else if message.isTranslated {
+            Text(showingOriginal ? LocalizedStringKey("chat.badge.original") : LocalizedStringKey("chat.badge.translated"))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
         }
     }
 

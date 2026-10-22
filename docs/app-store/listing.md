@@ -28,7 +28,7 @@ English（22 characters）：
 - 长按任意消息查看原文，误译也有退路
 - 端到端加密，服务器看不到你们的普通聊天内容
 - 常用语言在手机上离线翻译，快速又私密
-- 手机译不了的语言（例如哈萨克语）才会把这一条文字发给云端翻译，你可以在设置里关掉
+- 手机译不了的语言（例如哈萨克语）才会把这一条文字发给云端翻译。设置里的「允许云端翻译」默认打开，关掉后这些消息显示原文
 - 首批支持中文、English、Русский、Қазақша、العربية、Español
 
 客服：[SUPPORT_EMAIL]
@@ -41,7 +41,7 @@ Chat in your language. The other person reads theirs.
 - Long-press any message to read the original if a translation is wrong.
 - End-to-end encrypted. The server cannot read your ordinary chats.
 - Common languages are translated on your phone, offline.
-- Only a language your phone cannot translate (for example Kazakh) sends that one message to cloud translation. You can turn that off in Settings.
+- Only a language your phone cannot translate (for example Kazakh) sends that one message to cloud translation. The Settings switch Allow cloud translation is on by default; turning it off shows the original text.
 - First languages: 中文, English, Русский, Қазақша, العربية, Español.
 
 Support: [SUPPORT_EMAIL]

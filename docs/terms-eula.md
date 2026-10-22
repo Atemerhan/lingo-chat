@@ -32,7 +32,7 @@
 
 ### 加密与云端翻译
 
-普通消息端到端加密，服务器只保存密文。云端翻译是例外：设备端翻译不支持的语言，明文会经我们的翻译服务发给 **[CLOUD_TRANSLATION_VENDOR]**，只用于返回译文。你可以在设置里关闭云端翻译。详见隐私政策。
+普通消息端到端加密，服务器只保存密文。云端翻译是例外：设备端翻译不支持的语言，明文会经我们的翻译服务发给 **[CLOUD_TRANSLATION_VENDOR]**，只用于返回译文。设置中的「允许云端翻译」默认打开；关闭后，设备译不了的消息显示原文，状态为 `unavailable`，明文不会离开设备。详见隐私政策。
 
 ### 资格
 
@@ -72,7 +72,7 @@ Sign in with Apple. You can delete your account in Settings. Deletion removes yo
 
 ### Encryption and cloud translation
 
-Ordinary messages are end-to-end encrypted. The server stores ciphertext only. Cloud translation is an exception: for languages the device cannot translate, plaintext is sent through our translation service to **[CLOUD_TRANSLATION_VENDOR]** and is used only to return a translation. You can turn cloud translation off in Settings. See the privacy policy.
+Ordinary messages are end-to-end encrypted. The server stores ciphertext only. Cloud translation is an exception: for languages the device cannot translate, plaintext is sent through our translation service to **[CLOUD_TRANSLATION_VENDOR]** and is used only to return a translation. The Settings switch **Allow cloud translation** is on by default. Turning it off shows the original text with status `unavailable` and does not send that plaintext off the device. See the privacy policy.
 
 ### Eligibility
 

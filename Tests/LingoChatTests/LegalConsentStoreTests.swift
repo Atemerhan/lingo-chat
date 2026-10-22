@@ -45,27 +45,3 @@ final class LegalConsentStoreTests: XCTestCase {
     }
 }
 
-final class CloudTranslationPreferenceTests: XCTestCase {
-    private var suiteName = ""
-    private var defaults: UserDefaults!
-
-    override func setUp() {
-        super.setUp()
-        suiteName = "cloud-pref-\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
-        defaults.removePersistentDomain(forName: suiteName)
-    }
-
-    override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
-    }
-
-    func testCloudTranslationStaysOnUntilTheUserTurnsItOff() {
-        XCTAssertTrue(CloudTranslationPreference.isAllowed(defaults: defaults))
-        CloudTranslationPreference.setAllowed(false, defaults: defaults)
-        XCTAssertFalse(CloudTranslationPreference.isAllowed(defaults: defaults))
-        CloudTranslationPreference.setAllowed(true, defaults: defaults)
-        XCTAssertTrue(CloudTranslationPreference.isAllowed(defaults: defaults))
-    }
-}

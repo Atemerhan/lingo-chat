@@ -50,7 +50,7 @@ Apple 翻译框架支持、并且语言包已在手机上就绪的语言，在�
 
 这段文字只用于生成译文并返回给你。我们的函数不把正文写入日志或数据库。我们要求 **[CLOUD_TRANSLATION_VENDOR]** 不保留这段文字，也不把它用于训练模型。服务商名称和其保留政策确定后，会写进本政策并替换上面的占位符。
 
-**你可以关闭云端翻译。** 路径：设置 →「云端翻译」。关闭后，我们不会把明文发给翻译函数或 **[CLOUD_TRANSLATION_VENDOR]**。手机自己译不了的消息会仍以原文显示。这个开关在下次打开 App 时生效。
+**你可以关闭云端翻译。** 设置里的开关叫「允许云端翻译」，默认打开。关掉之后，手机自己译不了的语言不会再把明文发给翻译函数或 **[CLOUD_TRANSLATION_VENDOR]**。这些消息仍显示原文，翻译状态为 `unavailable`。设备端能够翻译的语言不受这个开关影响，文字继续留在手机上。
 
 云端翻译使用的是你的登录身份去调用函数，因此这段处理与你的账号相关联。它不用于追踪，也不用于广告。
 
@@ -118,7 +118,7 @@ For languages Apple's on-device Translation does not support (Kazakh is one exam
 
 The text is used only to produce a translation and return it to you. Our function does not write the message body to logs or to a database. We instruct **[CLOUD_TRANSLATION_VENDOR]** not to retain the text and not to use it to train models. When the vendor and its retention terms are decided, this policy will name them in place of the placeholder.
 
-**You can turn cloud translation off.** Go to Settings → Cloud translation. While it is off, we do not send that plaintext to the translation function or to **[CLOUD_TRANSLATION_VENDOR]**. Messages your phone cannot translate stay on the device and are shown as the original text. The switch applies the next time you open the app.
+**You can turn cloud translation off.** The Settings switch is labeled **Allow cloud translation** and is on by default. While it is off, languages your phone cannot translate on device are not sent to the translation function or to **[CLOUD_TRANSLATION_VENDOR]**. Those messages stay on the device as the original text, with translation status `unavailable`. Languages the phone can translate on device are unchanged and never leave the device.
 
 The translation function is called with your signed-in session, so this processing is linked to your account. It is not used for tracking and not used for advertising.
 

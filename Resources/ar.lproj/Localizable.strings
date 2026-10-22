@@ -53,15 +53,8 @@
 "moderation.blocked.empty" = "لم تحظر أي شخص.";
 "moderation.blocked.footer" = "لا يستطيع المحظورون مراسلتك. عند توفر حالة الاتصال، يخفيها الخادم بسبب هذا الحظر.";
 "moderation.error.invalidUser" = "تعذّر الإبلاغ عن هذا المستخدم أو حظره.";
-"moderation.error.missingEvidence" = "يجب أن يتضمن البلاغ عن رسالة النص الأصلي بعد فك التشفير.";
 "moderation.error.unavailable" = "الإبلاغ والحظر غير متصلين بالخادم بعد.";
 "moderation.error.cannotBlockSelf" = "لا يمكنك حظر نفسك.";
-"moderation.error.deleteUnavailable" = "حذف الحساب غير متصل بالخادم بعد.";
-"settings.deleteAccount" = "حذف الحساب";
-"settings.deleteAccount.confirm" = "حذف الحساب";
-"settings.deleteAccount.message" = "يحذف هذا حسابك وملفك والرسائل المشفّرة من الخادم نهائيًا. لا يمكن التراجع.";
-"settings.cloudTranslation" = "الترجمة السحابية";
-"settings.cloudTranslation.footer" = "للغات التي لا يترجمها الهاتف على الجهاز (مثل الكازاخية)، يُرسل نص الرسالة إلى خدمة الترجمة لدينا ثم إلى نموذج سحابي. هذا استثناء من التشفير طرفًا لطرف. أوقفها ليبقى النص على جهازك. يسري التغيير عند فتح التطبيق في المرة التالية.";
 "settings.supportEmail" = "الدعم";
 "consent.title" = "قبل الدردشة";
 "consent.body" = "للبدء بالدردشة، اقبل شروط الاستخدام (EULA) وسياسة الخصوصية. لا نسمح بالمحتوى غير اللائق، ونراجع البلاغات خلال 24 ساعة.";
