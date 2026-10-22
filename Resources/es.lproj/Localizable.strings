@@ -16,6 +16,17 @@
 "settings.blockedUsers" = "Usuarios bloqueados";
 "settings.signOut" = "Cerrar sesión";
 "settings.cacheCleared" = "Caché de traducciones borrada";
+"settings.allowCloudTranslation" = "Permitir traducción en la nube";
+"settings.allowCloudTranslation.footer" = "Si está desactivado, el texto no sale del dispositivo. Si Apple no puede traducir un idioma sin conexión, se muestra el original.";
+"settings.offlinePacks" = "Idiomas sin conexión";
+"settings.offlinePacks.footer" = "Descarga los paquetes de idioma de Apple para traducir a tu idioma sin red. El kazajo no está disponible sin conexión.";
+"settings.offlinePacks.download" = "Descargar";
+"settings.offlinePacks.downloadAll" = "Descargar paquetes que faltan";
+"settings.offlinePacks.installed" = "Descargado";
+"settings.offlinePacks.unsupported" = "No disponible en este dispositivo";
+"settings.offlinePacks.downloading" = "Descargando…";
+"settings.offlinePacks.error" = "No se pudo descargar el paquete de idioma.";
+"chat.translationUnavailable" = "No hay traducción sin conexión para este idioma. Se muestra el original.";
 "chats.empty.title" = "Aún no hay chats";
 "chats.empty.description" = "Inicia una conversación y cada uno la leerá en su idioma.";
 "chat.showOriginal" = "Ver original";

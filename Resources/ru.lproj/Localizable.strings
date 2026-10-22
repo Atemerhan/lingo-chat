@@ -16,6 +16,17 @@
 "settings.blockedUsers" = "Заблокированные";
 "settings.signOut" = "Выйти";
 "settings.cacheCleared" = "Кэш переводов очищен";
+"settings.allowCloudTranslation" = "Разрешить облачный перевод";
+"settings.allowCloudTranslation.footer" = "Если выключить, текст не покидает устройство. Если Apple не может перевести язык офлайн, показывается оригинал.";
+"settings.offlinePacks" = "Офлайн-языки";
+"settings.offlinePacks.footer" = "Скачайте языковые пакеты Apple, чтобы переводить на ваш язык без сети. Казахский офлайн недоступен.";
+"settings.offlinePacks.download" = "Скачать";
+"settings.offlinePacks.downloadAll" = "Скачать недостающие";
+"settings.offlinePacks.installed" = "Скачано";
+"settings.offlinePacks.unsupported" = "Недоступно на устройстве";
+"settings.offlinePacks.downloading" = "Загрузка…";
+"settings.offlinePacks.error" = "Не удалось скачать языковой пакет.";
+"chat.translationUnavailable" = "Нет офлайн-перевода для этого языка. Показан оригинал.";
 "chats.empty.title" = "Пока нет чатов";
 "chats.empty.description" = "Начните разговор — каждый будет читать на своём языке.";
 "chat.showOriginal" = "Показать оригинал";

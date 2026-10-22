@@ -17,10 +17,8 @@ struct RootView: View {
             }
         }
         .background {
-            // 端侧翻译会话的隐形宿主（iOS 18+），必须在整个 App 生命周期内存在。
-            if #available(iOS 18.0, *), let bridge = env.translationBridge {
-                TranslationHostView(bridge: bridge)
-            }
+            // 端侧翻译会话的隐形宿主，必须在整个 App 生命周期内存在。
+            TranslationHostView(bridge: env.translationBridge)
         }
     }
 }

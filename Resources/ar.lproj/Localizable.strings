@@ -16,6 +16,17 @@
 "settings.blockedUsers" = "المستخدمون المحظورون";
 "settings.signOut" = "تسجيل الخروج";
 "settings.cacheCleared" = "تم مسح ذاكرة الترجمة";
+"settings.allowCloudTranslation" = "السماح بالترجمة السحابية";
+"settings.allowCloudTranslation.footer" = "عند الإيقاف، يبقى النص على جهازك. إذا تعذّر على Apple ترجمة اللغة دون اتصال، يُعرض النص الأصلي.";
+"settings.offlinePacks" = "اللغات دون اتصال";
+"settings.offlinePacks.footer" = "نزّل حزم لغات Apple لتُترجم الرسائل إلى لغتك دون شبكة. الكازاخية غير متاحة دون اتصال.";
+"settings.offlinePacks.download" = "تنزيل";
+"settings.offlinePacks.downloadAll" = "تنزيل الحزم الناقصة";
+"settings.offlinePacks.installed" = "تم التنزيل";
+"settings.offlinePacks.unsupported" = "غير متاح على هذا الجهاز";
+"settings.offlinePacks.downloading" = "جارٍ التنزيل…";
+"settings.offlinePacks.error" = "تعذّر تنزيل حزمة اللغة.";
+"chat.translationUnavailable" = "لا تتوفر ترجمة دون اتصال لهذه اللغة. يُعرض النص الأصلي.";
 "chats.empty.title" = "لا توجد محادثات بعد";
 "chats.empty.description" = "ابدأ محادثة وسيقرأ كل منكما بلغته.";
 "chat.showOriginal" = "عرض النص الأصلي";

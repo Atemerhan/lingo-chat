@@ -26,6 +26,97 @@ struct CachedTranslationEntry: Equatable, Sendable {
         self.engine = engine
         self.createdAt = createdAt
     }
+
+    /// 淘汰时用的体积：只计译文 UTF-8 字节，不含 SQLite 页开销。
+    var approximateTextBytes: Int { translatedText.utf8.count }
+}
+
+/// 本地译文缓存的保留策略。
+struct TranslationCacheLimits: Equatable, Sendable {
+    /// 超过这个年龄的条目会被删掉。默认 60 天。
+    var maxAge: TimeInterval
+    /// 幸存条目的译文字节总和上限。超出时从最旧的开始删，但至少保留最新的一条，
+    /// 避免一条超长译文永远写不进缓存、每次都重新翻译。
+    var maxTextBytes: Int
+
+    static let `default` = TranslationCacheLimits(
+        maxAge: 60 * 24 * 60 * 60,
+        maxTextBytes: 8 * 1024 * 1024
+    )
+}
+
+struct TranslationCacheEvictionCandidate: Equatable, Sendable {
+    var key: String
+    var createdAt: Date
+    var byteSize: Int
+}
+
+enum TranslationCacheEviction {
+    /// 先丢掉 `createdAt` 早于 `now - maxAge` 的条目（刚好等于窗口边界的留下），
+    /// 再按时间从旧到新丢弃，直到译文字节数不超过上限。
+    static func keysToRemove(
+        from candidates: [TranslationCacheEvictionCandidate],
+        now: Date,
+        limits: TranslationCacheLimits
+    ) -> Set<String> {
+        let cutoff = now.addingTimeInterval(-limits.maxAge)
+        var remove = Set(candidates.filter { $0.createdAt < cutoff }.map(\.key))
+        var kept = candidates.filter { !remove.contains($0.key) }
+        kept.sort { lhs, rhs in
+            if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
+            return lhs.key < rhs.key
+        }
+        var total = kept.reduce(0) { $0 + max(0, $1.byteSize) }
+        var index = 0
+        while total > limits.maxTextBytes && index < kept.count - 1 {
+            let candidate = kept[index]
+            remove.insert(candidate.key)
+            total -= max(0, candidate.byteSize)
+            index += 1
+        }
+        return remove
+    }
+}
+
+/// 进程内定期调用 `TranslationCache.evictExpired`。启动时先清一次，之后按 `interval` 重复。
+enum TranslationCacheMaintenance {
+    static let interval: Duration = .seconds(6 * 60 * 60)
+
+    static func start(
+        interval: Duration = interval,
+        evict: @escaping @Sendable () async -> Void
+    ) -> Task<Void, Never> {
+        Task.detached {
+            await evict()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: interval)
+                if Task.isCancelled { break }
+                await evict()
+            }
+        }
+    }
+}
+
+/// 译文是解密后的明文。store 文件使用
+/// `completeUntilFirstUserAuthentication`：首次解锁后即可读（锁屏后后台仍可用），
+/// 比 `complete` 更适合聊天，同时避免开机后、首次解锁前被读到。
+enum TranslationCacheFileProtection {
+    static let level = FileProtectionType.completeUntilFirstUserAuthentication
+
+    static func applyRecursively(at url: URL, fileManager: FileManager = .default) throws {
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return }
+        try fileManager.setAttributes([.protectionKey: level], ofItemAtPath: url.path)
+        guard isDirectory.boolValue else { return }
+        let children = try fileManager.contentsOfDirectory(
+            at: url,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        )
+        for child in children {
+            try applyRecursively(at: child, fileManager: fileManager)
+        }
+    }
 }
 
 protocol TranslationCache: Sendable {
@@ -35,6 +126,8 @@ protocol TranslationCache: Sendable {
     func removeAll(forMessageId messageId: String) async
     /// 设置页"清除翻译缓存"、退出登录时调用。
     func removeAll() async
+    /// 丢掉超过保留期或体积上限的条目。写入时会调用，App 也会定期调用。
+    func evictExpired(now: Date) async
 }
 
 enum TranslationCacheKey {
@@ -47,8 +140,15 @@ enum TranslationCacheKey {
 
 actor InMemoryTranslationCache: TranslationCache {
     private var storage: [String: CachedTranslationEntry] = [:]
+    private var limits: TranslationCacheLimits
 
-    init() {}
+    init(limits: TranslationCacheLimits = .default) {
+        self.limits = limits
+    }
+
+    func setLimits(_ limits: TranslationCacheLimits) {
+        self.limits = limits
+    }
 
     func entry(messageId: String, targetLanguage: String) -> CachedTranslationEntry? {
         storage[TranslationCacheKey.make(messageId: messageId, targetLanguage: targetLanguage)]
@@ -56,6 +156,7 @@ actor InMemoryTranslationCache: TranslationCache {
 
     func store(_ entry: CachedTranslationEntry) {
         storage[TranslationCacheKey.make(messageId: entry.messageId, targetLanguage: entry.targetLanguage)] = entry
+        evictExpired(now: Date())
     }
 
     func removeAll(forMessageId messageId: String) {
@@ -66,13 +167,24 @@ actor InMemoryTranslationCache: TranslationCache {
         storage.removeAll()
     }
 
+    func evictExpired(now: Date) {
+        let candidates = storage.map { key, entry in
+            TranslationCacheEvictionCandidate(
+                key: key,
+                createdAt: entry.createdAt,
+                byteSize: entry.approximateTextBytes
+            )
+        }
+        for key in TranslationCacheEviction.keysToRemove(from: candidates, now: now, limits: limits) {
+            storage.removeValue(forKey: key)
+        }
+    }
+
     var count: Int { storage.count }
 }
 
 // MARK: - SwiftData 持久化实现
 
-/// 译文是解密后的明文，只存在本机。
-/// TODO(zhasi): 给 store 文件加 `FileProtectionType.complete`，并加按时间/条数淘汰。
 @Model
 final class CachedTranslationRecord {
     @Attribute(.unique) var key: String
@@ -114,6 +226,12 @@ final class CachedTranslationRecord {
 
 @ModelActor
 actor SwiftDataTranslationCache: TranslationCache {
+    private var limits: TranslationCacheLimits = .default
+
+    func setLimits(_ limits: TranslationCacheLimits) {
+        self.limits = limits
+    }
+
     func entry(messageId: String, targetLanguage: String) -> CachedTranslationEntry? {
         record(forKey: TranslationCacheKey.make(messageId: messageId, targetLanguage: targetLanguage))?.entry
     }
@@ -126,6 +244,8 @@ actor SwiftDataTranslationCache: TranslationCache {
             modelContext.insert(CachedTranslationRecord(entry: entry))
         }
         try? modelContext.save()
+        evictExpired(now: Date())
+        protectStoreFiles()
     }
 
     // 逐条删除而不是 batch delete：batch delete 不会同步到已注册在 context 里的对象。
@@ -140,10 +260,29 @@ actor SwiftDataTranslationCache: TranslationCache {
         deleteAll(matching: FetchDescriptor<CachedTranslationRecord>())
     }
 
+    func evictExpired(now: Date) {
+        guard let records = try? modelContext.fetch(FetchDescriptor<CachedTranslationRecord>()) else { return }
+        let candidates = records.map { record in
+            TranslationCacheEvictionCandidate(
+                key: record.key,
+                createdAt: record.createdAt,
+                byteSize: record.translatedText.utf8.count
+            )
+        }
+        let doomed = TranslationCacheEviction.keysToRemove(from: candidates, now: now, limits: limits)
+        guard !doomed.isEmpty else { return }
+        for record in records where doomed.contains(record.key) {
+            modelContext.delete(record)
+        }
+        try? modelContext.save()
+        protectStoreFiles()
+    }
+
     private func deleteAll(matching descriptor: FetchDescriptor<CachedTranslationRecord>) {
         guard let records = try? modelContext.fetch(descriptor) else { return }
         records.forEach { modelContext.delete($0) }
         try? modelContext.save()
+        protectStoreFiles()
     }
 
     private func record(forKey key: String) -> CachedTranslationRecord? {
@@ -153,17 +292,52 @@ actor SwiftDataTranslationCache: TranslationCache {
         descriptor.fetchLimit = 1
         return try? modelContext.fetch(descriptor).first
     }
+
+    private func protectStoreFiles() {
+        for configuration in modelContainer.configurations where !configuration.isStoredInMemoryOnly {
+            try? TranslationCacheFileProtection.applyRecursively(at: configuration.url.deletingLastPathComponent())
+        }
+    }
 }
 
 extension SwiftDataTranslationCache {
-    /// 独立的 store 文件，和其他 SwiftData 数据分开，方便整体清除。
-    static func makeContainer(inMemory: Bool = false) throws -> ModelContainer {
+    /// 独立的 store 目录，和其他 SwiftData 数据分开，方便整体清除和单独加文件保护。
+    static func makeContainer(inMemory: Bool = false, directory: URL? = nil) throws -> ModelContainer {
         let schema = Schema([CachedTranslationRecord.self])
+        if inMemory {
+            let configuration = ModelConfiguration(
+                "TranslationCache",
+                schema: schema,
+                isStoredInMemoryOnly: true
+            )
+            return try ModelContainer(for: schema, configurations: [configuration])
+        }
+
+        let folder = try directory ?? defaultStoreDirectory()
+        try FileManager.default.createDirectory(
+            at: folder,
+            withIntermediateDirectories: true,
+            attributes: [.protectionKey: TranslationCacheFileProtection.level]
+        )
+        let storeURL = folder.appendingPathComponent("TranslationCache.store")
         let configuration = ModelConfiguration(
             "TranslationCache",
             schema: schema,
-            isStoredInMemoryOnly: inMemory
+            url: storeURL,
+            cloudKitDatabase: .none
         )
-        return try ModelContainer(for: schema, configurations: [configuration])
+        let container = try ModelContainer(for: schema, configurations: [configuration])
+        try? TranslationCacheFileProtection.applyRecursively(at: folder)
+        return container
+    }
+
+    static func defaultStoreDirectory() throws -> URL {
+        let base = try FileManager.default.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )
+        return base.appendingPathComponent("LingoChatTranslationCache", isDirectory: true)
     }
 }

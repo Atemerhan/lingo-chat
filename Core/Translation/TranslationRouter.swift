@@ -31,8 +31,9 @@ struct TranslationRoutingPolicy: Equatable, Sendable {
     /// 端侧不可用时是否允许走云端。关闭后这些语言对会返回 `.unavailable`。
     var allowCloudFallback: Bool = true
     /// 语言包"支持但未下载"时是否仍走端侧。
-    /// 默认 false：收到消息时突然弹系统下载框体验很差，先走云端，
-    /// 用户可以在设置页主动下载语言包（TODO(zhasi): 设置页"下载离线语言包"）。
+    /// 默认 false：收到消息时突然弹系统下载框体验很差。
+    /// 云端开启时先走云端；云端关闭时这条路由变成 `.unavailable`（显示原文）。
+    /// 用户在设置页「离线语言包」里用 `prepareTranslation()` 主动下载。
     var useOnDeviceWhenDownloadRequired: Bool = false
 
     static let `default` = TranslationRoutingPolicy()
@@ -40,14 +41,24 @@ struct TranslationRoutingPolicy: Equatable, Sendable {
 
 /// 按语言对决定用端侧还是云端翻译。端侧可用性查询结果按语言对缓存在内存里。
 actor TranslationRouter {
-    private let availability: OnDeviceAvailabilityChecking?
-    let policy: TranslationRoutingPolicy
+    private let availability: OnDeviceAvailabilityChecking
+    private(set) var policy: TranslationRoutingPolicy
     private var statusCache: [String: OnDeviceAvailability] = [:]
 
-    /// - Parameter availability: iOS 18 以下传 nil（没有端侧翻译 API），所有翻译走云端。
-    init(availability: OnDeviceAvailabilityChecking?, policy: TranslationRoutingPolicy = .default) {
+    /// 最低系统是 iOS 18，端侧可用性查询始终存在。`allowCloudFallback == false` 时
+    /// 任何本来要走云端的语言对都返回 `.unavailable`，不会选中 `CloudTranslator`。
+    init(availability: OnDeviceAvailabilityChecking, policy: TranslationRoutingPolicy = .default) {
         self.availability = availability
         self.policy = policy
+    }
+
+    /// 设置页「允许云端翻译」开关。关闭后 `route` 不会再返回 `.cloud`。
+    func setAllowCloudFallback(_ allow: Bool) {
+        policy.allowCloudFallback = allow
+    }
+
+    func allowsCloudFallback() -> Bool {
+        policy.allowCloudFallback
     }
 
     func route(source: String?, target: String) async -> TranslationRoute {
@@ -56,14 +67,13 @@ actor TranslationRouter {
 
         if let source, source == target { return .passthrough }
 
-        // 源语言未知：端侧的 translationTask 在这种情况下可能弹窗让用户选语言，所以交给云端识别。
+        // 源语言未知：端侧的 translationTask 在这种情况下可能弹窗让用户选语言。
+        // 允许云端时交给云端识别；否则显示原文。
         guard let source else { return cloudOrUnavailable }
 
         if policy.cloudOnlyLanguages.contains(source) || policy.cloudOnlyLanguages.contains(target) {
             return cloudOrUnavailable
         }
-
-        guard let availability else { return cloudOrUnavailable }
 
         let key = "\(source)>\(target)"
         let status: OnDeviceAvailability
@@ -84,7 +94,8 @@ actor TranslationRouter {
         }
     }
 
-    /// 端侧翻译失败后调用，让这个语言对后续直接走云端（直到 `resetAvailabilityCache`）。
+    /// 端侧翻译失败后调用，让这个语言对在可用性缓存重置前不再走端侧。
+    /// 云端开关开着时随后会走云端；关着时变成 `.unavailable`。
     func markOnDeviceFailed(source: String, target: String) {
         statusCache["\(LanguageCode.normalize(source))>\(LanguageCode.normalize(target))"] = .unsupported
     }

@@ -16,6 +16,17 @@
 "settings.blockedUsers" = "Бұғатталған пайдаланушылар";
 "settings.signOut" = "Шығу";
 "settings.cacheCleared" = "Аударма кэші тазаланды";
+"settings.allowCloudTranslation" = "Бұлттық аудармаға рұқсат ету";
+"settings.allowCloudTranslation.footer" = "Өшірілсе, мәтін құрылғыдан шықпайды. Apple тілді офлайн аудара алмаса, түпнұсқа көрсетіледі.";
+"settings.offlinePacks" = "Офлайн тілдер";
+"settings.offlinePacks.footer" = "Желісіз аудару үшін Apple тіл бумаларын жүктеңіз. Қазақ тілі офлайн қолжетімсіз.";
+"settings.offlinePacks.download" = "Жүктеу";
+"settings.offlinePacks.downloadAll" = "Жетіспейтін бумаларды жүктеу";
+"settings.offlinePacks.installed" = "Жүктелді";
+"settings.offlinePacks.unsupported" = "Бұл құрылғыда жоқ";
+"settings.offlinePacks.downloading" = "Жүктелуде…";
+"settings.offlinePacks.error" = "Тіл бумасын жүктеу мүмкін болмады.";
+"chat.translationUnavailable" = "Бұл тілге офлайн аударма жоқ. Түпнұсқа көрсетілді.";
 "chats.empty.title" = "Әзірге чат жоқ";
 "chats.empty.description" = "Әңгіме бастаңыз — әркім өз тілінде оқиды.";
 "chat.showOriginal" = "Түпнұсқаны көрсету";

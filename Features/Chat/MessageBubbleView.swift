@@ -47,6 +47,10 @@ struct MessageBubbleView: View {
         } else if message.translationFailed {
             Button("chat.retryTranslation", action: onRetryTranslation)
                 .font(.caption2)
+        } else if message.showsTranslationUnavailableHint {
+            Text("chat.translationUnavailable")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
         } else if message.isTranslated {
             Text(showingOriginal ? LocalizedStringKey("chat.badge.original") : LocalizedStringKey("chat.badge.translated"))
                 .font(.caption2)

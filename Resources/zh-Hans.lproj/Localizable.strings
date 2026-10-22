@@ -16,6 +16,17 @@
 "settings.blockedUsers" = "已拉黑的用户";
 "settings.signOut" = "退出登录";
 "settings.cacheCleared" = "翻译缓存已清除";
+"settings.allowCloudTranslation" = "允许云端翻译";
+"settings.allowCloudTranslation.footer" = "关闭后，文字不会离开这台设备。如果 Apple 无法离线翻译某种语言，将显示原文。";
+"settings.offlinePacks" = "离线语言包";
+"settings.offlinePacks.footer" = "下载 Apple 语言包后，可以在没有网络时把消息翻译成你的语言。哈萨克语暂不支持离线翻译。";
+"settings.offlinePacks.download" = "下载";
+"settings.offlinePacks.downloadAll" = "下载未安装的语言包";
+"settings.offlinePacks.installed" = "已下载";
+"settings.offlinePacks.unsupported" = "此设备不支持";
+"settings.offlinePacks.downloading" = "正在下载…";
+"settings.offlinePacks.error" = "语言包下载失败。";
+"chat.translationUnavailable" = "此语言无法离线翻译，已显示原文。";
 "chats.empty.title" = "还没有聊天";
 "chats.empty.description" = "开始一段对话，你们会各自看到自己的语言。";
 "chat.showOriginal" = "查看原文";

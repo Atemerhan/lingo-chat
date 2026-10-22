@@ -11,6 +11,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  translate-function:
+    name: Translate function unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rate limit tests
+        run: node --experimental-strip-types --experimental-default-type=module --test Tests/translate-function/*.test.ts
+
   build-and-test:
     name: Build & unit tests (simulator)
     runs-on: macos-15

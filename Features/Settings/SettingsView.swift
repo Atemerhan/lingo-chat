@@ -4,6 +4,8 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var env: AppEnvironment
     @State private var showClearedConfirmation = false
+    /// 默认开。持久化键是 `TranslationSettings.allowCloudTranslationKey`（`allowCloudTranslation`）。
+    @State private var allowCloudTranslation = TranslationSettings.allowCloudTranslation()
 
     var body: some View {
         Form {
@@ -20,18 +22,31 @@ struct SettingsView: View {
                 Text("settings.preferredLanguage.footer")
             }
 
-            Section("settings.section.translation") {
+            Section {
+                Toggle("settings.allowCloudTranslation", isOn: Binding(
+                    get: { allowCloudTranslation },
+                    set: { newValue in
+                        allowCloudTranslation = newValue
+                        TranslationSettings.setAllowCloudTranslation(newValue)
+                        Task { await env.translation.router.setAllowCloudFallback(newValue) }
+                    }
+                ))
+                NavigationLink("settings.offlinePacks") {
+                    OfflineLanguagePacksView()
+                }
                 Button("settings.clearTranslationCache") {
                     Task {
                         await env.translation.cache.removeAll()
                         showClearedConfirmation = true
                     }
                 }
-                // TODO(zhasi): "下载离线语言包"（iOS 18 用 TranslationSession.prepareTranslation()），
-                // 下载后调用 env.translation.router.resetAvailabilityCache()。
                 #if DEBUG
                 NavigationLink("settings.translationPlayground") { TranslationPlaygroundView() }
                 #endif
+            } header: {
+                Text("settings.section.translation")
+            } footer: {
+                Text("settings.allowCloudTranslation.footer")
             }
 
             Section("settings.section.privacy") {

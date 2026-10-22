@@ -1,9 +1,9 @@
 // Owner: zhasi — Apple Translation 框架（端侧、离线、免费）
 //
-// API 版本说明：
-// - iOS 17.4：只有系统翻译弹窗（translationPresentation），没有可编程 API → 本 App 在 17.x 上全部走云端。
-// - iOS 18：`LanguageAvailability` + `TranslationSession`，但会话只能通过 SwiftUI 的
-//   `.translationTask` 修饰符拿到 → 用 `TranslationSessionBridge` + `TranslationHostView` 桥接。
+// 最低系统 iOS 18（见 project.yml）。17.x 没有可编程翻译 API，已不再支持。
+// - iOS 18：`LanguageAvailability` + `TranslationSession`。会话只能通过 SwiftUI 的
+//   `.translationTask` 拿到 → 用 `TranslationSessionBridge` + `TranslationHostView` 桥接。
+//   设置页下载语言包走同一个会话上的 `prepareTranslation()`。
 // - iOS 26：新增 `TranslationSession(installedSource:target:)`，语言包已安装时可以不依赖视图直接翻译。
 import Foundation
 import SwiftUI
@@ -11,7 +11,6 @@ import Translation
 
 // MARK: - 可用性查询
 
-@available(iOS 18.0, *)
 struct AppleLanguageAvailabilityChecker: OnDeviceAvailabilityChecking {
     func status(from source: String, to target: String) async -> OnDeviceAvailability {
         let availability = LanguageAvailability()
@@ -30,7 +29,6 @@ struct AppleLanguageAvailabilityChecker: OnDeviceAvailabilityChecking {
 
 // MARK: - 端侧翻译引擎
 
-@available(iOS 18.0, *)
 final class OnDeviceTranslator: TranslationService, @unchecked Sendable {
     let engine: TranslationEngine = .onDevice
     private let bridge: TranslationSessionBridge
@@ -70,7 +68,6 @@ final class OnDeviceTranslator: TranslationService, @unchecked Sendable {
 /// 工作方式：请求进入队列 → 设置/失效 `configuration` → `TranslationHostView` 的
 /// `.translationTask` 回调拿到会话 → `process(_:)` 处理同语言对的所有请求。
 /// 处理期间不改 configuration（Apple 文档：配置变更后继续使用旧会话会崩溃）。
-@available(iOS 18.0, *)
 @MainActor
 final class TranslationSessionBridge: ObservableObject {
     @Published private(set) var configuration: TranslationSession.Configuration?
@@ -160,7 +157,6 @@ final class TranslationSessionBridge: ObservableObject {
 }
 
 /// 隐形宿主视图，挂在 RootView 的 background 上，整个 App 生命周期内存在。
-@available(iOS 18.0, *)
 struct TranslationHostView: View {
     @ObservedObject var bridge: TranslationSessionBridge
 

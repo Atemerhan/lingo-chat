@@ -36,10 +36,11 @@ struct TranslationPlaygroundView: View {
                 sourceLanguage: nil,
                 targetLanguage: target
             )
+            let hint = result.showsUnavailableHint ? "\nhint: translation unavailable, original shown" : ""
             output = """
             \(result.translatedText)
 
-            engine: \(result.engine.rawValue) · source: \(result.detectedSourceLanguage ?? "?") · cache: \(result.fromCache)
+            engine: \(result.engine.rawValue) · source: \(result.detectedSourceLanguage ?? "?") · cache: \(result.fromCache)\(hint)
             """
         } catch {
             output = "error: \(error)"
