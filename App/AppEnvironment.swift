@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import SwiftUI
 
@@ -9,41 +10,73 @@ final class AppEnvironment: ObservableObject {
     let crypto: MessageCrypto
     let moderation: ModerationService
     let translation: TranslationModule.Components
+    let contentFilter: any ObjectionableContentFiltering
+    let legalConsent: LegalConsentStore
+    let accountDeletion: any AccountDeletionClient
 
     @Published var currentUser: UserProfile?
     @Published private(set) var preferredLanguage: String
+    /// User-facing switch for the cloud-translation exception. Applied on next launch.
+    @Published private(set) var allowCloudTranslation: Bool
 
     private static let preferredLanguageKey = "preferredLanguage"
+    private let moderationUserID: ModerationUserID
+    private var cancellables: Set<AnyCancellable> = []
 
     init(
         auth: AuthService,
         backend: BackendClient,
         crypto: MessageCrypto,
         moderation: ModerationService,
-        translation: TranslationModule.Components
+        translation: TranslationModule.Components,
+        contentFilter: any ObjectionableContentFiltering = KeywordObjectionableContentFilter(),
+        legalConsent: LegalConsentStore = LegalConsentStore(),
+        accountDeletion: any AccountDeletionClient = UnavailableAccountDeletionClient(),
+        moderationUserID: ModerationUserID = ModerationUserID()
     ) {
         self.auth = auth
         self.backend = backend
         self.crypto = crypto
         self.moderation = moderation
         self.translation = translation
+        self.contentFilter = contentFilter
+        self.legalConsent = legalConsent
+        self.accountDeletion = accountDeletion
+        self.moderationUserID = moderationUserID
         self.preferredLanguage = UserDefaults.standard.string(forKey: Self.preferredLanguageKey)
             ?? Self.defaultLanguage()
+        self.allowCloudTranslation = CloudTranslationPreference.isAllowed()
+        $currentUser
+            .sink { [moderationUserID] profile in moderationUserID.set(profile?.id) }
+            .store(in: &cancellables)
     }
 
     static func live() -> AppEnvironment {
         let supabase = SupabaseConfig.fromBundle()
         let auth: AuthService = UnimplementedAuthService()       // TODO(koki)
+        var routing = TranslationRoutingPolicy.default
+        routing.allowCloudFallback = CloudTranslationPreference.isAllowed()
         let translation = TranslationModule.make(
             supabase: supabase,
-            accessToken: { try await auth.accessToken() }
+            accessToken: { try await auth.accessToken() },
+            policy: routing
+        )
+        // TODO(koki): replace both placeholders once BackendClient has
+        // insertReport / insertBlock / deleteBlock / listBlocks and AuthService
+        // has deleteAccount(). Contract: Core/Moderation/README.md.
+        let userIDs = ModerationUserID()
+        let moderation = ModerationCoordinator(
+            tables: UnavailableModerationTables(),
+            currentUserId: { userIDs.get() }
         )
         return AppEnvironment(
             auth: auth,
             backend: UnimplementedBackendClient(),               // TODO(koki)
             crypto: UnimplementedMessageCrypto(),                // TODO(koki)
-            moderation: UnimplementedModerationService(),        // TODO(ahi)
-            translation: translation
+            moderation: moderation,
+            translation: translation,
+            moderationUserID: userIDs,
+            accountDeletion: UnavailableAccountDeletionClient()
         )
     }
 
@@ -62,10 +95,22 @@ final class AppEnvironment: ObservableObject {
         try? await backend.updatePreferredLanguage(normalized)
     }
 
+    func setAllowCloudTranslation(_ allowed: Bool) {
+        allowCloudTranslation = allowed
+        CloudTranslationPreference.setAllowed(allowed)
+    }
+
     func signOut() async {
         try? await auth.signOut()
         await translation.cache.removeAll()   // 译文是明文，退出登录时清掉
         currentUser = nil
+    }
+
+    /// Calls koki's delete-account RPC via `AccountDeletionClient`, then drops local consent and the translation cache.
+    func deleteAccount() async throws {
+        try await accountDeletion.deleteAccount()
+        legalConsent.reset()
+        await signOut()
     }
 
     /// 首次启动：用系统语言里第一个受支持的语言。

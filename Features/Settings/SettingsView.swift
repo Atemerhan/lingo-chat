@@ -4,6 +4,8 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var env: AppEnvironment
     @State private var showClearedConfirmation = false
+    @State private var confirmDelete = false
+    @State private var privacyError: String?
 
     var body: some View {
         Form {
@@ -34,11 +36,27 @@ struct SettingsView: View {
                 #endif
             }
 
+            Section {
+                Toggle("settings.cloudTranslation", isOn: Binding(
+                    get: { env.allowCloudTranslation },
+                    set: { env.setAllowCloudTranslation($0) }
+                ))
+            } footer: {
+                Text("settings.cloudTranslation.footer")
+            }
+
             Section("settings.section.privacy") {
+                NavigationLink("settings.blockedUsers") { BlockedUsersView() }
                 Link("settings.privacyPolicy", destination: LegalLinks.privacyPolicy)
                 Link("settings.terms", destination: LegalLinks.termsOfUse)
-                // TODO(ahi): 已拉黑用户列表、删除账号（审核指南 5.1.1(v) 要求）。
-                Text("settings.blockedUsers").foregroundStyle(.secondary)
+                if let mailto = LegalLinks.supportMailto {
+                    Link(LegalLinks.supportEmail, destination: mailto)
+                } else {
+                    LabeledContent("settings.supportEmail", value: LegalLinks.supportEmail)
+                }
+                Button("settings.deleteAccount", role: .destructive) {
+                    confirmDelete = true
+                }
             }
 
             Section {
@@ -50,6 +68,30 @@ struct SettingsView: View {
         .navigationTitle("tab.settings")
         .alert("settings.cacheCleared", isPresented: $showClearedConfirmation) {
             Button("common.ok") {}
+        }
+        .alert("settings.deleteAccount", isPresented: $confirmDelete) {
+            Button("settings.deleteAccount.confirm", role: .destructive) {
+                Task { await deleteAccount() }
+            }
+            Button("common.cancel", role: .cancel) {}
+        } message: {
+            Text("settings.deleteAccount.message")
+        }
+        .alert("common.error", isPresented: Binding(
+            get: { privacyError != nil },
+            set: { if !$0 { privacyError = nil } }
+        )) {
+            Button("common.ok") { privacyError = nil }
+        } message: {
+            Text(privacyError ?? "")
+        }
+    }
+
+    private func deleteAccount() async {
+        do {
+            try await env.deleteAccount()
+        } catch {
+            privacyError = error.localizedDescription
         }
     }
 }

@@ -8,11 +8,13 @@ struct RootView: View {
             if env.currentUser == nil {
                 SignInView()
             } else {
-                TabView {
-                    NavigationStack { ConversationListView() }
-                        .tabItem { Label("tab.chats", systemImage: "bubble.left.and.bubble.right") }
-                    NavigationStack { SettingsView() }
-                        .tabItem { Label("tab.settings", systemImage: "gearshape") }
+                LegalConsentGate(consent: env.legalConsent) {
+                    TabView {
+                        NavigationStack { ConversationListView() }
+                            .tabItem { Label("tab.chats", systemImage: "bubble.left.and.bubble.right") }
+                        NavigationStack { SettingsView() }
+                            .tabItem { Label("tab.settings", systemImage: "gearshape") }
+                    }
                 }
             }
         }
