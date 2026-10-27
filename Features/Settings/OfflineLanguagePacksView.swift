@@ -111,10 +111,13 @@ struct OfflineLanguagePacksView: View {
         preparingSource = source
         let sourceLanguage = LanguageCode.localeLanguage(source)
         let targetLanguage = LanguageCode.localeLanguage(targetCode)
-        if let configuration {
-            configuration.source = sourceLanguage
-            configuration.target = targetLanguage
-            configuration.invalidate()
+        // `TranslationSession.Configuration` 是结构体：`source` / `target` / `invalidate()`
+        // 都会改副本。必须改完再写回 `@State`，不能在 `if let` 出来的常量上改。
+        if var updated = configuration,
+           updated.source == sourceLanguage,
+           updated.target == targetLanguage {
+            updated.invalidate()
+            configuration = updated
         } else {
             configuration = TranslationSession.Configuration(source: sourceLanguage, target: targetLanguage)
         }
