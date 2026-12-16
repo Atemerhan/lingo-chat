@@ -78,7 +78,8 @@ final class ModerationServiceTests: XCTestCase {
         try await service.block(userId: " peer ")
         var ids = try await service.blockedUserIds()
         XCTAssertEqual(ids, ["peer"])
-        XCTAssertEqual(await tables.insertCount, 1)
+        let insertsAfterBlock = await tables.insertCount
+        XCTAssertEqual(insertsAfterBlock, 1)
 
         try await service.unblock(userId: "peer")
         ids = try await service.blockedUserIds()
@@ -92,7 +93,8 @@ final class ModerationServiceTests: XCTestCase {
         await XCTAssertThrowsErrorAsync({
             try await service.block(userId: "me")
         }, .cannotBlockSelf)
-        XCTAssertEqual(await tables.insertCount, 0)
+        let insertsAfterSelfBlock = await tables.insertCount
+        XCTAssertEqual(insertsAfterSelfBlock, 0)
     }
 
     func testBlocklistHidesBlockedPeers() {

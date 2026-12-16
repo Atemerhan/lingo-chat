@@ -16,7 +16,8 @@ enum TranslationModule {
     static func make(
         supabase: SupabaseConfig?,
         accessToken: @escaping AccessTokenProvider,
-        policy: TranslationRoutingPolicy = .default
+        policy: TranslationRoutingPolicy = .default,
+        allowCloudOverride: Bool? = nil
     ) -> Components {
         let cache: TranslationCache
         if let container = try? SwiftDataTranslationCache.makeContainer() {
@@ -40,7 +41,7 @@ enum TranslationModule {
 
         // 用户设置覆盖策略里的云端开关。键名见 `TranslationSettings.allowCloudTranslationKey`。
         var resolvedPolicy = policy
-        resolvedPolicy.allowCloudFallback = TranslationSettings.allowCloudTranslation()
+        resolvedPolicy.allowCloudFallback = allowCloudOverride ?? TranslationSettings.allowCloudTranslation()
 
         let router = TranslationRouter(availability: availability, policy: resolvedPolicy)
         let translator = TranslationCoordinator(

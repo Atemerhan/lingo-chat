@@ -63,7 +63,6 @@ struct SignInView: View {
                 displayName: Self.personName(credential.fullName),
                 preferredLanguage: env.preferredLanguage
             )
-            // 登录实现里已经上传公钥；这里再对一次，避免 Keychain 里的钥匙和 profile 不一致。
             if let localKey = try? await env.crypto.localPublicKey(),
                profile.publicKey?.publicKey != localKey.publicKey {
                 let bundle = PublicKeyBundle(userId: profile.id, publicKey: localKey.publicKey)
@@ -73,7 +72,7 @@ struct SignInView: View {
             env.applyRemotePreferredLanguage(profile.preferredLanguage)
             env.currentUser = profile
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = userFacingMessage(for: error)
         }
     }
 

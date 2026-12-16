@@ -1,8 +1,16 @@
 # LingoChat
 
-一对一自动翻译聊天 App（iOS）。双方各自设置偏好语言，对方发来的消息在**你自己的手机上**解密并翻译成你的语言，长按可以查看原文。
+[![iOS CI](https://github.com/Atemerhan/lingo-chat/actions/workflows/ios.yml/badge.svg)](https://github.com/Atemerhan/lingo-chat/actions/workflows/ios.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](./LICENSE)
+[![iOS 18+](https://img.shields.io/badge/iOS-18.0%2B-000000.svg?logo=apple)](https://developer.apple.com/ios/)
+[![Swift 5 / SwiftUI](https://img.shields.io/badge/Swift-SwiftUI%20%2B%20CryptoKit-F05138.svg?logo=swift)](https://developer.apple.com/swift/)
+[![Supabase](https://img.shields.io/badge/Backend-Supabase%20Realtime%20%2B%20RLS-3ECF8E.svg?logo=supabase)](./supabase/README.md)
 
-> 当前状态：翻译模块、Supabase 表结构 / RLS、端到端加密和 `BackendClient` 已实现。举报 / 拉黑的产品流程（内容过滤、同意页、设置页入口）仍由 ahi 在 `Core/Moderation` 接上；后端只提供 `blocks` / `reports` 的增删查。
+**[简体中文](./README.md) · [English](./README_EN.md) · [Supabase 部署](./supabase/README.md) · [隐私政策](./docs/privacy-policy.md) · [协作约定](./CONTRIBUTING.md)**
+
+一对一端到端加密自动翻译聊天 App（iOS 18+）。双方各自设置偏好语言，对方发来的密文消息在**你自己的手机上**解密并优先离线翻译成你的语言，长按气泡随时查看原文。
+
+> **当前状态（MVP 已整合）**：端侧优先 + 云端兜底混合翻译模块（含离线语言包管理、60 天/8 MB SwiftData 缓存淘汰与 Edge Function 用户级限流）、X25519 + HKDF-SHA256 + ChaChaPoly 端到端加密、Supabase 表结构/RLS/30 天密文自动清理、首启语言引导/聊天界面/RTL 阿拉伯语排版、以及举报/拉黑/内容过滤/EULA 同意门控均已合入 `main` 并附带完整单元测试。
 
 ## MVP 范围
 

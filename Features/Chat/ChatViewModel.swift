@@ -10,19 +10,22 @@ final class ChatViewModel: ObservableObject {
         /// 解密后的原文（长按可查看）。
         let original: String
         let sourceLanguageHint: String?
-        var translation: TranslationResult?
+        var translation: TranslationResult? = nil
         var isTranslating = false
         var translationFailed = false
+        /// 这条消息需要云端翻译，但用户关掉了云端翻译，所以显示原文。
+        var cloudTranslationSuppressed = false
         let createdAt: Date
 
         /// 气泡默认展示的文字：别人发的消息显示译文，自己的消息显示原文。
         var displayText: String {
+            if cloudTranslationSuppressed { return original }
             guard !isMine, let translation else { return original }
             return translation.translatedText
         }
 
         var isTranslated: Bool {
-            guard !isMine, let translation else { return false }
+            guard !isMine, !cloudTranslationSuppressed, let translation else { return false }
             switch translation.engine {
             case .onDevice, .cloud: return true
             case .passthrough, .unavailable: return false
@@ -38,18 +41,22 @@ final class ChatViewModel: ObservableObject {
     @Published private(set) var messages: [DisplayMessage] = []
     @Published var draft = ""
     @Published var errorMessage: String?
+    @Published private(set) var isSending = false
 
     let conversation: Conversation
     private let me: UserProfile
     private let backend: BackendClient
     private let crypto: MessageCrypto
-    private let translator: MessageTranslator
+    private var translator: MessageTranslator
     private(set) var targetLanguage: String
+    private(set) var allowsCloudTranslation: Bool
+    private var translationGeneration: [String: Int] = [:]
 
     init(
         conversation: Conversation,
         me: UserProfile,
         targetLanguage: String,
+        allowsCloudTranslation: Bool,
         backend: BackendClient,
         crypto: MessageCrypto,
         translator: MessageTranslator
@@ -57,8 +64,16 @@ final class ChatViewModel: ObservableObject {
         self.conversation = conversation
         self.me = me
         self.targetLanguage = LanguageCode.normalize(targetLanguage)
+        self.allowsCloudTranslation = allowsCloudTranslation
         self.backend = backend
         self.crypto = crypto
+        self.translator = translator
+    }
+
+    /// 进入页面时对齐当前偏好，避免 NavigationLink 提前创建时拿到旧值。
+    func adopt(targetLanguage: String, allowsCloudTranslation: Bool, translator: MessageTranslator) {
+        self.targetLanguage = LanguageCode.normalize(targetLanguage)
+        self.allowsCloudTranslation = allowsCloudTranslation
         self.translator = translator
     }
 
@@ -75,7 +90,7 @@ final class ChatViewModel: ObservableObject {
             }
         } catch is CancellationError {
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = userFacingMessage(for: error)
         }
     }
 
@@ -116,11 +131,21 @@ final class ChatViewModel: ObservableObject {
     }
 
     /// 在接收方设备上把消息翻成自己的偏好语言。失败时保留原文并标记，可点重试。
+    /// 云端翻译关闭时，需要云端的消息保留原文，不把明文送去云端（由重建后的 router 保证）。
     func translate(messageId: String) async {
-        guard let index = messages.firstIndex(where: { $0.id == messageId }) else { return }
-        let message = messages[index]
-        messages[index].isTranslating = true
-        messages[index].translationFailed = false
+        guard messages.contains(where: { $0.id == messageId }) else { return }
+        translationGeneration[messageId, default: 0] += 1
+        let generation = translationGeneration[messageId] ?? 0
+        update(messageId) {
+            $0.isTranslating = true
+            $0.translationFailed = false
+            if $0.cloudTranslationSuppressed {
+                $0.translation = nil
+            }
+            $0.cloudTranslationSuppressed = false
+        }
+        guard let message = messages.first(where: { $0.id == messageId }) else { return }
+
         do {
             let result = try await translator.translate(
                 messageId: message.id,
@@ -128,9 +153,34 @@ final class ChatViewModel: ObservableObject {
                 sourceLanguage: message.sourceLanguageHint,
                 targetLanguage: targetLanguage
             )
-            update(messageId) { $0.translation = result; $0.isTranslating = false }
+            guard !Task.isCancelled, translationGeneration[messageId] == generation else { return }
+            update(messageId) {
+                $0.translation = result
+                $0.isTranslating = false
+                $0.translationFailed = false
+                // 缓存可能在路由之前返回旧的云端译文，或 router 返回 .unavailable。开关关闭时不展示云端译文。
+                $0.cloudTranslationSuppressed = (result.engine == .unavailable) || (result.engine == .cloud && !allowsCloudTranslation)
+            }
+        } catch is CancellationError {
+            guard translationGeneration[messageId] == generation else { return }
+            update(messageId) { $0.isTranslating = false }
         } catch {
-            update(messageId) { $0.translationFailed = true; $0.isTranslating = false }
+            guard !Task.isCancelled, translationGeneration[messageId] == generation else { return }
+            let needsCloud = (error as? TranslationError).map { failure in
+                if case .unsupportedLanguagePair = failure { return true }
+                return false
+            } ?? false
+            update(messageId) {
+                $0.isTranslating = false
+                if needsCloud && !allowsCloudTranslation {
+                    $0.translation = nil
+                    $0.translationFailed = false
+                    $0.cloudTranslationSuppressed = true
+                } else {
+                    $0.translationFailed = true
+                    $0.cloudTranslationSuppressed = false
+                }
+            }
         }
     }
 
@@ -139,19 +189,25 @@ final class ChatViewModel: ObservableObject {
         let normalized = LanguageCode.normalize(code)
         guard normalized != targetLanguage else { return }
         targetLanguage = normalized
-        for message in messages where !message.isMine {
-            update(message.id) { $0.translation = nil }
-            await translate(messageId: message.id)
-        }
+        await retranslateIncoming()
+    }
+
+    func applyCloudTranslationSetting(_ allowed: Bool, translator: MessageTranslator) async {
+        self.translator = translator
+        guard allowed != allowsCloudTranslation else { return }
+        allowsCloudTranslation = allowed
+        await retranslateIncoming()
     }
 
     func send() async {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty, !isSending else { return }
         guard let peerKey = conversation.peer.publicKey else {
             errorMessage = String(localized: "chat.error.noPeerKey")
             return
         }
+        isSending = true
+        defer { isSending = false }
         do {
             // 发送方不翻译：只发原文密文，翻译交给接收方设备。
             let envelope = MessageEnvelope(text: text, sourceLanguageHint: nil)
@@ -167,7 +223,19 @@ final class ChatViewModel: ObservableObject {
                 createdAt: sent.createdAt
             ))
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = userFacingMessage(for: error)
+        }
+    }
+
+    private func retranslateIncoming() async {
+        let ids = messages.filter { !$0.isMine }.map(\.id)
+        for id in ids {
+            update(id) {
+                $0.translation = nil
+                $0.translationFailed = false
+                $0.cloudTranslationSuppressed = false
+            }
+            await translate(messageId: id)
         }
     }
 

@@ -86,7 +86,6 @@ protocol BackendClient: Sendable {
     /// Realtime 订阅新消息。
     func messageStream(conversationId: String) -> AsyncThrowingStream<EncryptedMessage, Error>
     /// 永久删除当前登录账号。调用 `delete_my_account`，然后退出登录，并清掉本机私钥和本地缓存。
-    /// 设置页调用的就是这个方法（`backend.deleteAccount()`）。服务器上的密文本来也会在保留期后被清掉。
     func deleteAccount() async throws
 
     /// `blocks` 增 / 删 / 查。只动行，不决定何时拉黑。

@@ -2,21 +2,33 @@ import Combine
 import Foundation
 import SwiftUI
 
-/// 依赖容器。各模块负责人把占位实现换成真实实现即可，界面层不用改。
+enum LingoPreference {
+    static let preferredLanguage = "preferredLanguage"
+    static let hasChosenPreferredLanguage = "hasChosenPreferredLanguage"
+    /// Stable UserDefaults key shared with `TranslationSettings` and referenced in `docs/privacy-policy.md`.
+    static let allowsCloudTranslation = TranslationSettings.allowCloudTranslationKey
+}
+
+/// 依赖容器。整合 Auth、Supabase 后端、X25519/ChaChaPoly E2EE、端侧+云端混合翻译与内容合规模块。
 @MainActor
 final class AppEnvironment: ObservableObject {
     let auth: AuthService
     let backend: BackendClient
     let crypto: MessageCrypto
     let moderation: ModerationService
-    var translation: TranslationModule.Components
+    @Published private(set) var translation: TranslationModule.Components
     let contentFilter: any ObjectionableContentFiltering
     let legalConsent: LegalConsentStore
 
     @Published var currentUser: UserProfile?
     @Published private(set) var preferredLanguage: String
+    /// 用户在首启语言页明确选过语言之后才进入登录和聊天。
+    @Published private(set) var hasChosenPreferredLanguage: Bool
+    /// 对应 `TranslationRoutingPolicy.allowCloudFallback`。默认开启。
+    @Published private(set) var allowsCloudTranslation: Bool
 
-    private static let preferredLanguageKey = "preferredLanguage"
+    private let defaults: UserDefaults
+    private let rebuildTranslationOnCloudChange: Bool
     private let moderationUserID: ModerationUserID
     private var cancellables: Set<AnyCancellable> = []
 
@@ -28,7 +40,9 @@ final class AppEnvironment: ObservableObject {
         translation: TranslationModule.Components,
         contentFilter: any ObjectionableContentFiltering = KeywordObjectionableContentFilter(),
         legalConsent: LegalConsentStore? = nil,
-        moderationUserID: ModerationUserID = ModerationUserID()
+        moderationUserID: ModerationUserID = ModerationUserID(),
+        defaults: UserDefaults = .standard,
+        rebuildTranslationOnCloudChange: Bool = true
     ) {
         self.auth = auth
         self.backend = backend
@@ -36,10 +50,15 @@ final class AppEnvironment: ObservableObject {
         self.moderation = moderation
         self.translation = translation
         self.contentFilter = contentFilter
-        self.legalConsent = legalConsent ?? LegalConsentStore()
+        self.legalConsent = legalConsent ?? LegalConsentStore(defaults: defaults)
         self.moderationUserID = moderationUserID
-        self.preferredLanguage = UserDefaults.standard.string(forKey: Self.preferredLanguageKey)
+        self.defaults = defaults
+        self.rebuildTranslationOnCloudChange = rebuildTranslationOnCloudChange
+        self.preferredLanguage = defaults.string(forKey: LingoPreference.preferredLanguage)
             ?? Self.defaultLanguage()
+        self.hasChosenPreferredLanguage = defaults.bool(forKey: LingoPreference.hasChosenPreferredLanguage)
+        self.allowsCloudTranslation = Self.storedAllowsCloudTranslation(defaults)
+
         $currentUser
             .sink { [moderationUserID] profile in moderationUserID.set(profile?.id) }
             .store(in: &cancellables)
@@ -51,12 +70,12 @@ final class AppEnvironment: ObservableObject {
         let stack = LiveSupabaseStack.make(config: supabase) {
             await caches.clear()
         }
-        let translation = TranslationModule.make(
-            supabase: supabase,
-            accessToken: { try await stack.auth.accessToken() }
+        let allowsCloud = storedAllowsCloudTranslation(.standard)
+        let translation = makeTranslation(
+            allowsCloud: allowsCloud,
+            auth: stack.auth,
+            supabase: supabase
         )
-        let cache = translation.cache
-        caches.clear = { await cache.removeAll() }
 
         let userIDs = ModerationUserID()
         let tables: any ModerationTableClient = supabase != nil
@@ -66,13 +85,33 @@ final class AppEnvironment: ObservableObject {
             tables: tables,
             currentUserId: { userIDs.get() }
         )
-        return AppEnvironment(
+
+        let env = AppEnvironment(
             auth: stack.auth,
             backend: stack.backend,
             crypto: stack.crypto,
             moderation: moderation,
             translation: translation,
             moderationUserID: userIDs
+        )
+        caches.clear = { [weak env] in
+            await env?.translation.cache.removeAll()
+        }
+        return env
+    }
+
+    static func makeTranslation(
+        allowsCloud: Bool,
+        auth: AuthService,
+        supabase: SupabaseConfig? = SupabaseConfig.fromBundle()
+    ) -> TranslationModule.Components {
+        var policy = TranslationRoutingPolicy.default
+        policy.allowCloudFallback = allowsCloud
+        return TranslationModule.make(
+            supabase: supabase,
+            accessToken: { try await auth.accessToken() },
+            policy: policy,
+            allowCloudOverride: allowsCloud
         )
     }
 
@@ -82,11 +121,30 @@ final class AppEnvironment: ObservableObject {
 
     func setPreferredLanguage(_ code: String) async {
         let normalized = LanguageCode.normalize(code)
-        guard normalized != preferredLanguage else { return }
+        let changed = normalized != preferredLanguage
+        if !hasChosenPreferredLanguage {
+            hasChosenPreferredLanguage = true
+            defaults.set(true, forKey: LingoPreference.hasChosenPreferredLanguage)
+        }
+        guard changed else { return }
         preferredLanguage = normalized
-        UserDefaults.standard.set(normalized, forKey: Self.preferredLanguageKey)
+        defaults.set(normalized, forKey: LingoPreference.preferredLanguage)
         currentUser?.preferredLanguage = normalized
-        try? await backend.updatePreferredLanguage(normalized)
+        if currentUser != nil {
+            try? await backend.updatePreferredLanguage(normalized)
+        }
+    }
+
+    func setAllowsCloudTranslation(_ allowed: Bool) {
+        guard allowed != allowsCloudTranslation else { return }
+        defaults.set(allowed, forKey: LingoPreference.allowsCloudTranslation)
+        if rebuildTranslationOnCloudChange {
+            translation = Self.makeTranslation(allowsCloud: allowed, auth: auth)
+        } else {
+            let router = translation.router
+            Task { await router.setAllowCloudFallback(allowed) }
+        }
+        allowsCloudTranslation = allowed
     }
 
     /// 登录后采用服务器上的偏好语言，不再写回，避免把另一台设备的选择覆盖掉。
@@ -94,13 +152,22 @@ final class AppEnvironment: ObservableObject {
         let normalized = LanguageCode.normalize(code)
         guard AppLanguage(code: normalized) != nil else { return }
         preferredLanguage = normalized
-        UserDefaults.standard.set(normalized, forKey: Self.preferredLanguageKey)
+        defaults.set(normalized, forKey: LingoPreference.preferredLanguage)
+        if !hasChosenPreferredLanguage {
+            hasChosenPreferredLanguage = true
+            defaults.set(true, forKey: LingoPreference.hasChosenPreferredLanguage)
+        }
     }
 
     func signOut() async {
         try? await auth.signOut()
         await translation.cache.removeAll()
         currentUser = nil
+    }
+
+    func deleteAccount() async throws {
+        try await backend.deleteAccount()
+        await signOut()
     }
 
     /// 首次启动：用系统语言里第一个受支持的语言。
@@ -110,4 +177,18 @@ final class AppEnvironment: ObservableObject {
         }
         return AppLanguage.english.code
     }
+
+    private static func storedAllowsCloudTranslation(_ defaults: UserDefaults) -> Bool {
+        if defaults.object(forKey: LingoPreference.allowsCloudTranslation) == nil {
+            return true
+        }
+        return defaults.bool(forKey: LingoPreference.allowsCloudTranslation)
+    }
+}
+
+func userFacingMessage(for error: Error) -> String {
+    if let backend = error as? BackendError, backend == .notImplemented {
+        return String(localized: "common.unavailable")
+    }
+    return error.localizedDescription
 }
