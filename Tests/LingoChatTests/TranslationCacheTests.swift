@@ -70,6 +70,34 @@ class InMemoryTranslationCacheTests: XCTestCase {
         XCTAssertEqual(m2en?.translatedText, "C")
     }
 
+    func testDropsEntriesOlderThanSixtyDaysOnStore() async throws {
+        let cache = try makeCache()
+        let oldDate = Date().addingTimeInterval(-(61 * 24 * 60 * 60))
+        await cache.store(CachedTranslationEntry(
+            messageId: "old", targetLanguage: "en", translatedText: "old",
+            sourceLanguage: "es", engine: .onDevice, createdAt: oldDate
+        ))
+        await cache.store(CachedTranslationEntry(
+            messageId: "new", targetLanguage: "en", translatedText: "new",
+            sourceLanguage: "es", engine: .cloud, createdAt: Date()
+        ))
+        let old = await cache.entry(messageId: "old", targetLanguage: "en")
+        let fresh = await cache.entry(messageId: "new", targetLanguage: "en")
+        XCTAssertNil(old)
+        XCTAssertEqual(fresh?.translatedText, "new")
+    }
+
+    func testKeepsEntriesYoungerThanSixtyDays() async throws {
+        let cache = try makeCache()
+        let created = Date().addingTimeInterval(-(59 * 24 * 60 * 60))
+        await cache.store(CachedTranslationEntry(
+            messageId: "m1", targetLanguage: "en", translatedText: "kept",
+            sourceLanguage: "es", engine: .onDevice, createdAt: created
+        ))
+        let value = await cache.entry(messageId: "m1", targetLanguage: "en")
+        XCTAssertEqual(value?.translatedText, "kept")
+    }
+
     func testRemoveAll() async throws {
         let cache = try makeCache()
         await cache.store(entry("m1", "en", "A"))

@@ -23,7 +23,15 @@ final class ChatViewModel: ObservableObject {
 
         var isTranslated: Bool {
             guard !isMine, let translation else { return false }
-            return translation.engine != .passthrough
+            switch translation.engine {
+            case .onDevice, .cloud: return true
+            case .passthrough, .unavailable: return false
+            }
+        }
+
+        /// 云端翻译关闭且端侧不支持时，气泡展示原文并可以显示提示。
+        var showsTranslationUnavailableHint: Bool {
+            translation?.showsUnavailableHint == true && !isMine
         }
     }
 

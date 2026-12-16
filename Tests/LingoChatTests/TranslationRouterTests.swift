@@ -73,11 +73,44 @@ final class TranslationRouterTests: XCTestCase {
         XCTAssertEqual(availability.queryCount, 0)
     }
 
-    func testNoOnDeviceSupportGoesToCloud() async {
-        // iOS 17.x：没有可编程的端侧翻译 API。
-        let router = TranslationRouter(availability: nil)
-        let route = await router.route(source: "en", target: "es")
-        XCTAssertEqual(route, .cloud)
+    func testDisablingCloudNeverSelectsCloud() async {
+        let router = TranslationRouter(availability: MockAvailability(default: .unsupported))
+        await router.setAllowCloudFallback(false)
+        let unsupported = await router.route(source: "en", target: "es")
+        let kazakh = await router.route(source: "kk", target: "zh-Hans")
+        let unknownSource = await router.route(source: nil, target: "en")
+        let same = await router.route(source: "en", target: "en-US")
+        XCTAssertEqual(unsupported, .unavailable)
+        XCTAssertEqual(kazakh, .unavailable)
+        XCTAssertEqual(unknownSource, .unavailable)
+        XCTAssertEqual(same, .passthrough)
+        let allowsCloud = await router.allowsCloudFallback()
+        XCTAssertFalse(allowsCloud)
+    }
+
+    func testInstalledPairStaysOnDeviceWhenCloudIsOff() async {
+        var policy = TranslationRoutingPolicy.default
+        policy.allowCloudFallback = false
+        let router = TranslationRouter(
+            availability: MockAvailability(["en>zh-Hans": .installed], default: .unsupported),
+            policy: policy
+        )
+        let installed = await router.route(source: "en", target: "zh-Hans")
+        let missing = await router.route(source: "ru", target: "es")
+        XCTAssertEqual(installed, .onDevice)
+        XCTAssertEqual(missing, .unavailable)
+    }
+
+    func testCloudToggleTakesEffectImmediately() async {
+        let router = TranslationRouter(availability: MockAvailability(default: .supported))
+        let initialRoute = await router.route(source: "ru", target: "en")
+        XCTAssertEqual(initialRoute, .cloud)
+        await router.setAllowCloudFallback(false)
+        let disabledRoute = await router.route(source: "ru", target: "en")
+        XCTAssertEqual(disabledRoute, .unavailable)
+        await router.setAllowCloudFallback(true)
+        let reenabledRoute = await router.route(source: "ru", target: "en")
+        XCTAssertEqual(reenabledRoute, .cloud)
     }
 
     func testAvailabilityIsCachedPerPair() async {

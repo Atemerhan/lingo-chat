@@ -47,9 +47,8 @@ final class AppEnvironment: ObservableObject {
         )
     }
 
-    @available(iOS 18.0, *)
-    var translationBridge: TranslationSessionBridge? {
-        translation.sessionBridge as? TranslationSessionBridge
+    var translationBridge: TranslationSessionBridge {
+        translation.sessionBridge
     }
 
     func setPreferredLanguage(_ code: String) async {

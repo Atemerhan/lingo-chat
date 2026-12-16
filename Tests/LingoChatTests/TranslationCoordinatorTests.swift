@@ -3,15 +3,17 @@ import XCTest
 
 final class TranslationCoordinatorTests: XCTestCase {
     private func makeCoordinator(
-        availability: OnDeviceAvailabilityChecking? = MockAvailability(default: .installed),
+        availability: OnDeviceAvailabilityChecking = MockAvailability(default: .installed),
         detector: LanguageDetecting = FixedDetector(language: "en"),
         onDevice: MockEngine? = MockEngine(.onDevice),
         cloud: MockEngine? = MockEngine(.cloud),
-        cache: TranslationCache = InMemoryTranslationCache()
+        cache: TranslationCache = InMemoryTranslationCache(),
+        policy: TranslationRoutingPolicy = .default,
+        router: TranslationRouter? = nil
     ) -> TranslationCoordinator {
         TranslationCoordinator(
             cache: cache,
-            router: TranslationRouter(availability: availability),
+            router: router ?? TranslationRouter(availability: availability, policy: policy),
             detector: detector,
             onDevice: onDevice,
             cloud: cloud
@@ -84,6 +86,78 @@ final class TranslationCoordinatorTests: XCTestCase {
         let result = try await sut.translate(messageId: "m1", text: "Сәлем", sourceLanguage: nil, targetLanguage: "en")
         XCTAssertEqual(result.engine, .cloud)
         XCTAssertFalse(result.fromCache)
+    }
+
+    func testCloudDisabledReturnsOriginalWithoutCallingCloud() async throws {
+        var policy = TranslationRoutingPolicy.default
+        policy.allowCloudFallback = false
+        let cloud = MockEngine(.cloud)
+        let onDevice = MockEngine(.onDevice)
+        let cache = InMemoryTranslationCache()
+        let sut = makeCoordinator(
+            availability: MockAvailability(default: .unsupported),
+            detector: FixedDetector(language: "kk"),
+            onDevice: onDevice,
+            cloud: cloud,
+            cache: cache,
+            policy: policy
+        )
+        let result = try await sut.translate(messageId: "m1", text: "Сәлем", sourceLanguage: nil, targetLanguage: "zh-Hans")
+        XCTAssertEqual(result.engine, .unavailable)
+        XCTAssertEqual(result.engine.rawValue, "unavailable")
+        XCTAssertEqual(result.translatedText, "Сәлем")
+        XCTAssertTrue(result.showsUnavailableHint)
+        XCTAssertFalse(result.fromCache)
+        XCTAssertEqual(cloud.calls, 0)
+        XCTAssertEqual(onDevice.calls, 0)
+        let count = await cache.count
+        XCTAssertEqual(count, 0)
+    }
+
+    func testCloudDisabledStillUsesInstalledOnDevicePack() async throws {
+        var policy = TranslationRoutingPolicy.default
+        policy.allowCloudFallback = false
+        let cloud = MockEngine(.cloud)
+        let sut = makeCoordinator(
+            availability: MockAvailability(default: .installed),
+            cloud: cloud,
+            policy: policy
+        )
+        let result = try await sut.translate(messageId: "m1", text: "Hello", sourceLanguage: "en", targetLanguage: "es")
+        XCTAssertEqual(result.engine, .onDevice)
+        XCTAssertEqual(cloud.calls, 0)
+    }
+
+    func testOnDeviceFailureDoesNotCallCloudWhenDisabled() async {
+        var policy = TranslationRoutingPolicy.default
+        policy.allowCloudFallback = false
+        let cloud = MockEngine(.cloud)
+        let sut = makeCoordinator(
+            onDevice: MockEngine(.onDevice, error: DummyError()),
+            cloud: cloud,
+            policy: policy
+        )
+        do {
+            _ = try await sut.translate(messageId: "m1", text: "Hello", sourceLanguage: "en", targetLanguage: "ru")
+            XCTFail("expected on-device error")
+        } catch is DummyError {
+        } catch {
+            XCTFail("unexpected error \(error)")
+        }
+        XCTAssertEqual(cloud.calls, 0)
+    }
+
+    func testRuntimeCloudToggleStopsFurtherCloudCalls() async throws {
+        let router = TranslationRouter(availability: MockAvailability(default: .unsupported))
+        let cloud = MockEngine(.cloud)
+        let sut = makeCoordinator(detector: FixedDetector(language: "en"), cloud: cloud, router: router)
+        let first = try await sut.translate(messageId: "m1", text: "Hello", sourceLanguage: "en", targetLanguage: "es")
+        XCTAssertEqual(first.engine, .cloud)
+        await router.setAllowCloudFallback(false)
+        let second = try await sut.translate(messageId: "m2", text: "Hello", sourceLanguage: "en", targetLanguage: "es")
+        XCTAssertEqual(second.engine, .unavailable)
+        XCTAssertEqual(second.translatedText, "Hello")
+        XCTAssertEqual(cloud.calls, 1)
     }
 
     func testConcurrentRequestsForSameMessageAreDeduplicated() async throws {

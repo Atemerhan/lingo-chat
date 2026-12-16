@@ -73,7 +73,7 @@ final class TranslationCoordinator: MessageTranslator {
             return TranslationResult(translatedText: text, detectedSourceLanguage: source, engine: .passthrough, fromCache: false)
 
         case .unavailable:
-            throw TranslationError.unsupportedLanguagePair(source: source, target: target)
+            return Self.originalBecauseUnavailable(text: text, source: source)
 
         case .onDevice:
             do {
@@ -83,13 +83,20 @@ final class TranslationCoordinator: MessageTranslator {
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
-                guard router.policy.allowCloudFallback, let cloud else { throw error }
+                // 端侧失败只有在开关打开时才允许碰 CloudTranslator。
+                let allowCloud = await router.allowsCloudFallback()
+                guard allowCloud, let cloud else { throw error }
                 if let source { await router.markOnDeviceFailed(source: source, target: target) }
                 output = try await cloud.translate(text, from: source, to: target)
                 engine = .cloud
             }
 
         case .cloud:
+            // 路由和真正发请求之间用户可能关掉开关，这里再查一次。
+            let allowCloud = await router.allowsCloudFallback()
+            guard allowCloud else {
+                return Self.originalBecauseUnavailable(text: text, source: source)
+            }
             guard let cloud else { throw TranslationError.cloudNotConfigured }
             output = try await cloud.translate(text, from: source, to: target)
             engine = .cloud
@@ -105,6 +112,16 @@ final class TranslationCoordinator: MessageTranslator {
             engine: engine
         ))
         return TranslationResult(translatedText: output.text, detectedSourceLanguage: detected, engine: engine, fromCache: false)
+    }
+
+    /// 不写缓存：用户之后打开云端或下载语言包时，同一条消息还能再翻。
+    private static func originalBecauseUnavailable(text: String, source: String?) -> TranslationResult {
+        TranslationResult(
+            translatedText: text,
+            detectedSourceLanguage: source,
+            engine: .unavailable,
+            fromCache: false
+        )
     }
 }
 

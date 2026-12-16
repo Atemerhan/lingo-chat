@@ -9,6 +9,9 @@ enum TranslationEngine: String, Codable, Sendable {
     case cloud
     /// 源语言与目标语言相同（或文本为空），原样返回，没有调用任何引擎。
     case passthrough
+    /// 端侧翻译不了，且用户关闭了云端翻译（设置键 `allowCloudTranslation`）。
+    /// `translatedText` 仍是原文。稳定 raw value：`unavailable`。聊天界面用它显示提示。
+    case unavailable
 }
 
 struct TranslationResult: Equatable, Sendable {
@@ -18,6 +21,9 @@ struct TranslationResult: Equatable, Sendable {
     let engine: TranslationEngine
     /// 是否命中本地缓存。
     let fromCache: Bool
+
+    /// 聊天气泡用这个判断要不要显示“无法翻译、已显示原文”。
+    var showsUnavailableHint: Bool { engine == .unavailable }
 }
 
 /// 聊天页使用的翻译入口：收到消息并解密后，按接收者的偏好语言调用。

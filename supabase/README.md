@@ -17,6 +17,17 @@ supabase functions deploy translate        # 默认 verify_jwt = true，只有�
 
 `TRANSLATE_API_URL` 可以是任何兼容 OpenAI Chat Completions 的接口。模型密钥只存在 Supabase Secrets 里，App 里没有。
 
+函数只接受带用户 `sub` 的 JWT（`anon` / `service_role` 返回 401）。按这个用户 id 限流，默认每分钟 30 次、每 UTC 日 300 次，超出返回 **429**。可选覆盖：
+
+```bash
+supabase secrets set TRANSLATE_RATE_LIMIT_PER_MINUTE=30 \
+                     TRANSLATE_RATE_LIMIT_PER_DAY=300 \
+                     UPSTASH_REDIS_REST_URL=https://<id>.upstash.io \
+                     UPSTASH_REDIS_REST_TOKEN=<token>
+```
+
+没配 Upstash 时，计数只在当前 isolate 的内存里，冷启动会清零。配了 Upstash 之后多个 isolate 共用同一配额。
+
 本地调试：
 
 ```bash

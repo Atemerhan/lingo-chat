@@ -16,6 +16,17 @@
 "settings.blockedUsers" = "Blocked users";
 "settings.signOut" = "Sign out";
 "settings.cacheCleared" = "Translation cache cleared";
+"settings.allowCloudTranslation" = "Allow cloud translation";
+"settings.allowCloudTranslation.footer" = "When this is off, text stays on your device. If Apple can't translate a language offline, the original message is shown.";
+"settings.offlinePacks" = "Offline languages";
+"settings.offlinePacks.footer" = "Download Apple's language packs to translate into your language without a network. Kazakh is not available offline.";
+"settings.offlinePacks.download" = "Download";
+"settings.offlinePacks.downloadAll" = "Download missing packs";
+"settings.offlinePacks.installed" = "Downloaded";
+"settings.offlinePacks.unsupported" = "Not available on this device";
+"settings.offlinePacks.downloading" = "Downloading…";
+"settings.offlinePacks.error" = "Couldn't download the language pack.";
+"chat.translationUnavailable" = "No offline translation for this language. Showing the original.";
 "chats.empty.title" = "No chats yet";
 "chats.empty.description" = "Start a conversation and each of you will read it in your own language.";
 "chat.showOriginal" = "Show original";

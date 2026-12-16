@@ -38,15 +38,17 @@
 - **端侧优先。** Apple Translation 框架能覆盖的语言对（且语言包已下载）在本机离线翻译，免费、不出设备。
 - **云端兜底。** 哈萨克语等 Apple 不支持的语言，或端侧失败时，调用 Supabase Edge Function `translate`。模型密钥只在服务端，App 里没有。
   ⚠️ 走云端时这一条消息的明文会经过 Edge Function 和模型服务商，隐私政策必须说明（函数本身不记录正文）。
-- **译文缓存** 按「消息 id + 目标语言」存在本机 SwiftData，同一条消息不会重复翻译、不会重复花钱；并发请求会合并。退出登录时清空。
+- **允许云端翻译**（设置项，默认开）。UserDefaults 键是 `allowCloudTranslation`，请保持这个名字：隐私政策会引用它。关闭后路由器不会调用 `CloudTranslator`；端侧不支持的语言对返回原文，`TranslationEngine` 为 `unavailable`（raw value 同样是 `unavailable`），聊天气泡可以显示提示。
+- **译文缓存** 按「消息 id + 目标语言」存在本机 SwiftData，同一条消息不会重复翻译、不会重复花钱；并发请求会合并。超过 60 天或译文总体积超过 8 MB 的旧条目会被淘汰（启动时、每次写入后、以及每 6 小时）。缓存文件使用 `completeUntilFirstUserAuthentication`。退出登录时清空。
 
 ### 系统版本与端侧翻译
 
 | 系统 | 端侧翻译 |
 |---|---|
-| iOS 17.4 – 17.x | 没有可编程 API，全部走云端 |
-| iOS 18 – 25 | `LanguageAvailability` + 通过隐形 `TranslationHostView` 的 `.translationTask` 拿会话 |
+| iOS 18 – 25 | 最低部署目标。`LanguageAvailability` + 通过隐形 `TranslationHostView` 的 `.translationTask` 拿会话。设置页用 `prepareTranslation()` 下载离线语言包 |
 | iOS 26+（Xcode 26 编译） | 语言包已安装时直接 `TranslationSession(installedSource:target:)` |
+
+iOS 17.x 没有可编程的端侧翻译 API，本仓库把最低系统提到 18.0 并去掉了“17.x 全部走云端”的分支。这是给项目所有者确认的改动。
 
 默认策略：语言包「支持但未下载」时先走云端，避免收消息时突然弹系统下载框（可在 `TranslationRoutingPolicy` 调整）。
 
