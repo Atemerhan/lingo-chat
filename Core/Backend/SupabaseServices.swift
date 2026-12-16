@@ -247,7 +247,7 @@ final class SupabaseBackendClient: BackendClient {
 
     func conversations() async throws -> [Conversation] {
         let me = try await requireUserId()
-        let rows: [ConversationRow] = try await client
+        let rows: [SupabaseConversationRow] = try await client
             .from("conversations")
             .select(Self.conversationColumns)
             .or("user_a.eq.\(me.uuidString),user_b.eq.\(me.uuidString)")
@@ -268,7 +268,7 @@ final class SupabaseBackendClient: BackendClient {
             return existing
         }
         do {
-            let inserted: ConversationRow = try await client
+            let inserted: SupabaseConversationRow = try await client
                 .from("conversations")
                 .insert(ConversationInsert(userA: pair.0, userB: pair.1))
                 .select(Self.conversationColumns)
@@ -363,7 +363,7 @@ final class SupabaseBackendClient: BackendClient {
         }
         let payload = BlockInsert(blockerId: me, blockedId: blocked)
         do {
-            let row: BlockRow = try await client
+            let row: SupabaseBlockRow = try await client
                 .from("blocks")
                 .insert(payload)
                 .select()
@@ -372,7 +372,7 @@ final class SupabaseBackendClient: BackendClient {
                 .value
             return try row.record()
         } catch {
-            let row: BlockRow? = try await client
+            let row: SupabaseBlockRow? = try await client
                 .from("blocks")
                 .select()
                 .eq("blocker_id", value: me)
@@ -398,7 +398,7 @@ final class SupabaseBackendClient: BackendClient {
 
     func listBlocks() async throws -> [BlockRecord] {
         let me = try await requireUserId()
-        let rows: [BlockRow] = try await client
+        let rows: [SupabaseBlockRow] = try await client
             .from("blocks")
             .select()
             .eq("blocker_id", value: me)
@@ -488,7 +488,7 @@ final class SupabaseBackendClient: BackendClient {
     }
 
     private func fetchConversation(userA: UUID, userB: UUID, me: UUID) async throws -> Conversation? {
-        let row: ConversationRow? = try await client
+        let row: SupabaseConversationRow? = try await client
             .from("conversations")
             .select(Self.conversationColumns)
             .eq("user_a", value: userA)
@@ -518,7 +518,7 @@ final class SupabaseBackendClient: BackendClient {
     }
 
     private func makeConversation(
-        _ row: ConversationRow,
+        _ row: SupabaseConversationRow,
         me: UUID,
         lastMessageAt: Date?
     ) -> Conversation {

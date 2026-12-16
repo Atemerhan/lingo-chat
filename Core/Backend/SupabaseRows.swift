@@ -85,7 +85,7 @@ struct ProfileNameUpdate: Encodable {
     enum CodingKeys: String, CodingKey { case displayName = "display_name" }
 }
 
-struct ConversationRow: Decodable {
+struct SupabaseConversationRow: Decodable {
     let id: UUID
     let userA: UUID
     let userB: UUID
@@ -172,7 +172,7 @@ struct MessageInsert: Encodable {
     }
 }
 
-struct BlockRow: Decodable {
+struct SupabaseBlockRow: Decodable {
     let blockerId: UUID
     let blockedId: UUID
     let createdAt: String
