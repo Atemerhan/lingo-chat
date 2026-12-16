@@ -3,8 +3,7 @@ name: LingoChat
 options:
   bundleIdPrefix: com.hotahbas            # TODO(ahi): 换成开发者账号里注册的 Bundle ID 前缀
   deploymentTarget:
-    # Proposal: iOS 18 is the minimum so Apple Translation's programmable API is always available.
-    # iOS 17.x had no on-device translation API and previously forced an all-cloud path. Confirm with the project owner.
+    # iOS 18 minimum: Apple Translation's programmable API. Matches the translation module.
     iOS: "18.0"
   developmentLanguage: en
   createIntermediateGroups: true

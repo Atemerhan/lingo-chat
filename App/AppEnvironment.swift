@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import SwiftUI
 
@@ -8,27 +9,40 @@ final class AppEnvironment: ObservableObject {
     let backend: BackendClient
     let crypto: MessageCrypto
     let moderation: ModerationService
-    let translation: TranslationModule.Components
+    var translation: TranslationModule.Components
+    let contentFilter: any ObjectionableContentFiltering
+    let legalConsent: LegalConsentStore
 
     @Published var currentUser: UserProfile?
     @Published private(set) var preferredLanguage: String
 
     private static let preferredLanguageKey = "preferredLanguage"
+    private let moderationUserID: ModerationUserID
+    private var cancellables: Set<AnyCancellable> = []
 
     init(
         auth: AuthService,
         backend: BackendClient,
         crypto: MessageCrypto,
         moderation: ModerationService,
-        translation: TranslationModule.Components
+        translation: TranslationModule.Components,
+        contentFilter: any ObjectionableContentFiltering = KeywordObjectionableContentFilter(),
+        legalConsent: LegalConsentStore? = nil,
+        moderationUserID: ModerationUserID = ModerationUserID()
     ) {
         self.auth = auth
         self.backend = backend
         self.crypto = crypto
         self.moderation = moderation
         self.translation = translation
+        self.contentFilter = contentFilter
+        self.legalConsent = legalConsent ?? LegalConsentStore()
+        self.moderationUserID = moderationUserID
         self.preferredLanguage = UserDefaults.standard.string(forKey: Self.preferredLanguageKey)
             ?? Self.defaultLanguage()
+        $currentUser
+            .sink { [moderationUserID] profile in moderationUserID.set(profile?.id) }
+            .store(in: &cancellables)
     }
 
     static func live() -> AppEnvironment {
@@ -43,12 +57,22 @@ final class AppEnvironment: ObservableObject {
         )
         let cache = translation.cache
         caches.clear = { await cache.removeAll() }
+
+        let userIDs = ModerationUserID()
+        let tables: any ModerationTableClient = supabase != nil
+            ? BackendModerationTables(backend: stack.backend)
+            : UnavailableModerationTables()
+        let moderation = ModerationCoordinator(
+            tables: tables,
+            currentUserId: { userIDs.get() }
+        )
         return AppEnvironment(
             auth: stack.auth,
             backend: stack.backend,
             crypto: stack.crypto,
-            moderation: UnimplementedModerationService(),        // TODO(ahi)
-            translation: translation
+            moderation: moderation,
+            translation: translation,
+            moderationUserID: userIDs
         )
     }
 
@@ -62,7 +86,6 @@ final class AppEnvironment: ObservableObject {
         preferredLanguage = normalized
         UserDefaults.standard.set(normalized, forKey: Self.preferredLanguageKey)
         currentUser?.preferredLanguage = normalized
-        // 偏好语言也要同步到服务器，方便对方客户端展示（翻译本身在本机完成，不依赖它）。
         try? await backend.updatePreferredLanguage(normalized)
     }
 
@@ -76,7 +99,7 @@ final class AppEnvironment: ObservableObject {
 
     func signOut() async {
         try? await auth.signOut()
-        await translation.cache.removeAll()   // 译文是明文，退出登录时清掉
+        await translation.cache.removeAll()
         currentUser = nil
     }
 

@@ -9,8 +9,7 @@ struct ReportSheetView: View {
     let messageId: String?
     let messagePlaintext: String?
 
-    @State private var reason: ReportReason = .spam
-    @State private var includeMessage = true
+    @State private var reason: ReportReason = .harassment
     @State private var alsoBlock = true
     @State private var details = ""
     @State private var errorMessage: String?
@@ -23,9 +22,10 @@ struct ReportSheetView: View {
                         Text(LocalizedStringKey(reason.localizationKey)).tag(reason)
                     }
                 }
-                if messagePlaintext != nil {
-                    // 端到端加密：只有用户同意，原文才会随举报提交。
-                    Toggle("report.includeMessage", isOn: $includeMessage)
+                if let messagePlaintext, !messagePlaintext.isEmpty {
+                    Text("report.evidenceDisclosure")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
                 Toggle("report.alsoBlock", isOn: $alsoBlock)
                 TextField("report.details", text: $details, axis: .vertical)
@@ -51,13 +51,14 @@ struct ReportSheetView: View {
                 reportedUserId: reportedUserId,
                 messageId: messageId,
                 reason: reason,
-                messagePlaintext: includeMessage ? messagePlaintext : nil,
-                details: details.isEmpty ? nil : details
+                messagePlaintext: messagePlaintext,
+                details: details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : details
             ))
-            if alsoBlock { try await env.moderation.block(userId: reportedUserId) }
+            if alsoBlock {
+                try await env.moderation.block(userId: reportedUserId)
+            }
             dismiss()
         } catch {
-            // TODO(ahi): 接好 ModerationService 后去掉占位错误。
             errorMessage = error.localizedDescription
         }
     }
